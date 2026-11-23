@@ -8,7 +8,13 @@ import { ItemName, MANIFEST_FILE, type RegistryItem } from "../item/item.schema"
 import { RegistryError } from "../registry/registry.exception";
 import type { Registry } from "../registry/registry.type";
 import { withPathsEntry, withoutPathsEntry } from "../tsconfig-paths";
-import { installedNames, setAside, sweepAside, writeAtomically } from "./modules-folder";
+import {
+  assertNoLinks,
+  installedNames,
+  setAside,
+  sweepAside,
+  writeAtomically,
+} from "./modules-folder";
 import { type Lock, PackagesList, PackagesLock } from "./packages-file.schema";
 import { LOCK_FILE, MODULES_DIR, PACKAGES_FILE } from "./project-packages.const";
 import type { InstalledPackage, OutdatedPackage } from "./project-packages.type";
@@ -135,6 +141,7 @@ export class ProjectPackages {
   restore(): Promise<InstalledPackage[]> {
     return this._queue(async () => {
       const lock = await this._readLock();
+      await assertNoLinks(join(this.root, MODULES_DIR));
       await sweepAside(join(this.root, MODULES_DIR));
       for (const name of await installedNames(join(this.root, MODULES_DIR))) {
         if (!(name in lock)) await rm(this._folder(name), { recursive: true, force: true });
@@ -253,6 +260,7 @@ export class ProjectPackages {
       if (settled) break;
     }
 
+    await assertNoLinks(join(this.root, MODULES_DIR));
     await sweepAside(join(this.root, MODULES_DIR));
     const nextLock: Lock = {};
     /** Folders replaced or removed, set aside until everything is written. */
