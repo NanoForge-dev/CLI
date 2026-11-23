@@ -1,5 +1,6 @@
 import { zipSync } from "fflate";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -751,6 +752,37 @@ describe("ProjectPackages", () => {
     mkdirSync(join(root, "nf_modules/@acme/left.nf-old-1234"), { recursive: true });
     await packages.restore();
     expect(readdirSync(join(root, "nf_modules/@acme"))).toEqual([]);
+  });
+
+  it("keeps working when a locked version left the registry, and names a missing one", async () => {
+    const dir = join(workspace, "registry-gone");
+    cpSync(registryDir, dir, { recursive: true });
+    const gone = new DirectoryRegistry(dir);
+    const root = project("locked-gone");
+    const packages = new ProjectPackages(root, gone);
+    await packages.install("@acme/shapes", "^1.0.0");
+    expect((await packages.list())[0]).toMatchObject({ version: "1.1.0" });
+    rmSync(join(dir, "@acme/shapes/1.1.0"), { recursive: true });
+    mkdirSync(join(dir, "@acme/solo/1.0.0"), { recursive: true });
+    writeFileSync(
+      join(dir, "@acme/solo/1.0.0/nanoforge.manifest.json"),
+      JSON.stringify({
+        type: "package",
+        name: "@acme/solo",
+        version: "1.0.0",
+        description: "Solo",
+      }),
+    );
+
+    const installed = await packages.install("@acme/solo");
+    expect(installed.map(({ name, version }) => [name, version])).toEqual([
+      ["@acme/shapes", "1.0.0"],
+      ["@acme/solo", "1.0.0"],
+    ]);
+
+    rmSync(join(root, "nf_modules"), { recursive: true });
+    rmSync(join(dir, "@acme/shapes/1.0.0"), { recursive: true });
+    await expect(packages.restore()).rejects.toThrow(/@acme\/shapes@1\.0\.0/);
   });
 
   it("runs changes of one project one after the other", async () => {

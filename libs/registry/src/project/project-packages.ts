@@ -227,7 +227,10 @@ export class ProjectPackages {
           asked.every(({ range }) => semver.satisfies(version, range));
         const locked = lock[name]?.version;
         const version =
-          locked && !refresh.has(name) && fits(locked)
+          locked &&
+          !refresh.has(name) &&
+          fits(locked) &&
+          found.versions.some((entry) => entry.version === locked)
             ? locked
             : found.versions
                 .map((entry) => entry.version)
@@ -260,7 +263,9 @@ export class ProjectPackages {
       for (const [name, version] of [...picks].sort(([a], [b]) => a.localeCompare(b))) {
         const entry = (await item(name)).versions.find(
           (candidate) => candidate.version === version,
-        )!;
+        );
+        if (!entry)
+          throw new RegistryError("NOT_FOUND", `${name}@${version} is not in the registry`);
         const current = lock[name];
         if (current?.version === version && current.sha256 && current.sha256 !== entry.sha256) {
           throw new RegistryError(
