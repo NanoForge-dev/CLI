@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import semver from "semver";
 
@@ -10,6 +10,7 @@ import type { Registry } from "../registry/registry.type";
 import { withPathsEntry, withoutPathsEntry } from "../tsconfig-paths";
 import {
   assertNoLinks,
+  assertNotLink,
   installedNames,
   setAside,
   sweepAside,
@@ -334,6 +335,7 @@ export class ProjectPackages {
   /** Import paths of the installed packages (root tsconfig). The project's .gitignore is its own. */
   private async _syncProjectFiles(lock: Lock, previous: readonly string[] = []): Promise<void> {
     const tsconfig = join(this.root, "tsconfig.json");
+    await assertNotLink(tsconfig);
     const original = await readFile(tsconfig, "utf8").catch(() => undefined);
     let text = original ?? "{}\n";
     for (const name of previous) {
@@ -347,6 +349,7 @@ export class ProjectPackages {
   }
 
   private async _readRawList(): Promise<Record<string, unknown>> {
+    await assertNotLink(join(this.root, PACKAGES_FILE));
     const text = await readFile(join(this.root, PACKAGES_FILE), "utf8").catch(() => undefined);
     if (text === undefined) return {};
     try {
@@ -367,6 +370,7 @@ export class ProjectPackages {
   }
 
   private async _readLock(): Promise<Lock> {
+    await assertNotLink(join(this.root, LOCK_FILE));
     const text = await readFile(join(this.root, LOCK_FILE), "utf8").catch(() => undefined);
     if (text === undefined) return {};
     let json: unknown;
@@ -387,7 +391,7 @@ export class ProjectPackages {
   /** Puts back a file's previous text, or removes it when there was none. */
   private async _restoreText(file: string, text: string | undefined): Promise<void> {
     const path = join(this.root, file);
-    await (text === undefined ? rm(path, { force: true }) : writeFile(path, text)).catch(
+    await (text === undefined ? rm(path, { force: true }) : writeAtomically(path, text)).catch(
       () => undefined,
     );
   }

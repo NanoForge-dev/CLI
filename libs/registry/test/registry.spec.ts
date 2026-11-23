@@ -839,17 +839,41 @@ describe("ProjectPackages", () => {
       expect(existsSync(join(root, LOCK_FILE))).toBe(false);
     });
 
-    it("replaces a linked tsconfig.json instead of writing through it", async () => {
-      const root = project("linked-tsconfig");
-      const outside = join(workspace, "linked-tsconfig-victim.json");
-      writeFileSync(outside, "{}\n");
-      symlinkSync(outside, join(root, "tsconfig.json"));
+    it("refuses a linked tsconfig.json, list or lock, and reads or writes none of them", async () => {
+      const root = project("linked-files");
       const packages = new ProjectPackages(root, registry);
       await packages.install("@acme/shapes", "1.0.0");
-      rmSync(join(root, "nf_modules"), { recursive: true });
-      await packages.restore();
+      const link = (file: string, target: string) => {
+        rmSync(join(root, file), { force: true });
+        symlinkSync(target, join(root, file));
+      };
+      const refused = { code: "INVALID", message: expect.stringMatching(/symbolic link/) };
+
+      const outside = join(workspace, "linked-files-tsconfig.json");
+      writeFileSync(outside, "{}\n");
+      link("tsconfig.json", outside);
+      await expect(packages.restore()).rejects.toMatchObject(refused);
       expect(readFileSync(outside, "utf8")).toBe("{}\n");
-      expect(read(root, "tsconfig.json")).toContain('"@acme/shapes/*"');
+      const nowhere = join(workspace, "linked-files-nowhere.json");
+      link("tsconfig.json", nowhere);
+      await expect(packages.restore()).rejects.toMatchObject(refused);
+      expect(existsSync(nowhere)).toBe(false);
+      rmSync(join(root, "tsconfig.json"));
+
+      const list = join(workspace, "linked-files-list.json");
+      writeFileSync(list, JSON.stringify({ packages: { "@acme/render": "^1.0.0" } }));
+      const lockText = read(root, LOCK_FILE);
+      link(PACKAGES_FILE, list);
+      await expect(packages.install("@acme/shapes", "1.0.0")).rejects.toMatchObject(refused);
+      expect(existsSync(join(root, "nf_modules/@acme/render"))).toBe(false);
+      rmSync(join(root, PACKAGES_FILE));
+
+      const lock = join(workspace, "linked-files-lock.json");
+      writeFileSync(lock, lockText);
+      link(LOCK_FILE, lock);
+      rmSync(join(root, "nf_modules"), { recursive: true });
+      await expect(packages.restore()).rejects.toMatchObject(refused);
+      expect(existsSync(join(root, "nf_modules"))).toBe(false);
     });
 
     it("refuses a linked package folder", async () => {
