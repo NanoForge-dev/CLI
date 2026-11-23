@@ -839,6 +839,19 @@ describe("ProjectPackages", () => {
       expect(existsSync(join(root, LOCK_FILE))).toBe(false);
     });
 
+    it("replaces a linked tsconfig.json instead of writing through it", async () => {
+      const root = project("linked-tsconfig");
+      const outside = join(workspace, "linked-tsconfig-victim.json");
+      writeFileSync(outside, "{}\n");
+      symlinkSync(outside, join(root, "tsconfig.json"));
+      const packages = new ProjectPackages(root, registry);
+      await packages.install("@acme/shapes", "1.0.0");
+      rmSync(join(root, "nf_modules"), { recursive: true });
+      await packages.restore();
+      expect(readFileSync(outside, "utf8")).toBe("{}\n");
+      expect(read(root, "tsconfig.json")).toContain('"@acme/shapes/*"');
+    });
+
     it("refuses a linked package folder", async () => {
       const root = project("linked-entry");
       const folder = victim(root, "nf_modules/@acme/shapes", { "notes.txt": "mine" });

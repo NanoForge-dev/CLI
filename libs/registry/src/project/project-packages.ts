@@ -272,6 +272,7 @@ export class ProjectPackages {
         const entry = (await item(name)).versions.find(
           (candidate) => candidate.version === version,
         );
+        /** Unreachable while picks come from `found.versions`: guards what the old `!` assumed. */
         if (!entry)
           throw new RegistryError("NOT_FOUND", `${name}@${version} is not in the registry`);
         const current = lock[name];
@@ -340,8 +341,9 @@ export class ProjectPackages {
     }
     for (const name of Object.keys(lock))
       text = withPathsEntry(text, `${name}/*`, `./${MODULES_DIR}/${name}/*`);
+    // A rename replaces a linked tsconfig.json instead of writing through it, out of the project.
     if (text !== original && (original !== undefined || Object.keys(lock).length))
-      await writeFile(tsconfig, text);
+      await writeAtomically(tsconfig, text);
   }
 
   private async _readRawList(): Promise<Record<string, unknown>> {
