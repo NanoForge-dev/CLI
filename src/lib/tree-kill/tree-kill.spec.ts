@@ -28,13 +28,18 @@ const isAlive = (pid: number): boolean => {
 
 const childPids = (pid: number): number[] => {
   try {
-    const out =
-      process.platform === "darwin"
-        ? execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" })
-        : execFileSync("ps", ["-o", "pid", "--no-headers", "--ppid", String(pid)], {
-            encoding: "utf8",
-          });
-    return out.split(/\s+/).filter(Boolean).map(Number);
+    if (process.platform === "darwin") {
+      const out = execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" });
+      return out.split(/\s+/).filter(Boolean).map(Number);
+    }
+    // `--ppid`/`--no-headers` are GNU-only; plain columns work on BusyBox too.
+    const out = execFileSync("ps", ["-o", "pid,ppid"], { encoding: "utf8" });
+    const columns = out.match(/\d+/g) ?? [];
+    const children: number[] = [];
+    for (let i = 0; i + 1 < columns.length; i += 2) {
+      if (Number(columns[i + 1]) === pid) children.push(Number(columns[i]));
+    }
+    return children;
   } catch {
     return [];
   }
