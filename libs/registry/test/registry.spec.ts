@@ -1,11 +1,13 @@
 import { zipSync } from "fflate";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -751,6 +753,139 @@ describe("ProjectPackages", () => {
     mkdirSync(join(root, "nf_modules/@acme/left.nf-old-1234"), { recursive: true });
     await packages.restore();
     expect(readdirSync(join(root, "nf_modules/@acme"))).toEqual([]);
+  });
+
+  it("keeps working when a locked version left the registry, and names a missing one", async () => {
+    const dir = join(workspace, "registry-gone");
+    cpSync(registryDir, dir, { recursive: true });
+    const gone = new DirectoryRegistry(dir);
+    const root = project("locked-gone");
+    const packages = new ProjectPackages(root, gone);
+    await packages.install("@acme/shapes", "^1.0.0");
+    expect((await packages.list())[0]).toMatchObject({ version: "1.1.0" });
+    rmSync(join(dir, "@acme/shapes/1.1.0"), { recursive: true });
+    mkdirSync(join(dir, "@acme/solo/1.0.0"), { recursive: true });
+    writeFileSync(
+      join(dir, "@acme/solo/1.0.0/nanoforge.manifest.json"),
+      JSON.stringify({
+        type: "package",
+        name: "@acme/solo",
+        version: "1.0.0",
+        description: "Solo",
+      }),
+    );
+
+    const installed = await packages.install("@acme/solo");
+    expect(installed.map(({ name, version }) => [name, version])).toEqual([
+      ["@acme/shapes", "1.0.0"],
+      ["@acme/solo", "1.0.0"],
+    ]);
+
+    rmSync(join(root, "nf_modules"), { recursive: true });
+    rmSync(join(dir, "@acme/shapes/1.0.0"), { recursive: true });
+    await expect(packages.restore()).rejects.toThrow(/@acme\/shapes@1\.0\.0/);
+  });
+
+  describe("never touches anything outside nf_modules", () => {
+    /** A folder outside the project, with files, linked (junction on Windows) from `path`. */
+    const victim = (root: string, path: string, files: Record<string, string>) => {
+      const folder = join(workspace, `${root.split(/[\\/]/).pop()}-victim`);
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(join(folder, file, ".."), { recursive: true });
+        writeFileSync(join(folder, file), text);
+      }
+      mkdirSync(join(root, path, ".."), { recursive: true });
+      symlinkSync(folder, join(root, path), "junction");
+      return folder;
+    };
+    const emptyLock = (root: string) =>
+      writeFileSync(join(root, LOCK_FILE), JSON.stringify({ lockVersion: 1, packages: {} }));
+
+    it("refuses a linked scope on restore (the issue's repro)", async () => {
+      const root = project("linked-scope");
+      const folder = victim(root, "nf_modules/@evil", {
+        "notes.txt": "mine",
+        "documents/cv.txt": "mine",
+      });
+      emptyLock(root);
+      await expect(new ProjectPackages(root, registry).restore()).rejects.toMatchObject({
+        code: "INVALID",
+        message: expect.stringMatching(/symbolic link/),
+      });
+      expect(readdirSync(folder).sort()).toEqual(["documents", "notes.txt"]);
+    });
+
+    it("refuses a linked nf_modules on restore", async () => {
+      const root = project("linked-modules");
+      const folder = victim(root, "nf_modules", {
+        "@me/work/notes.txt": "mine",
+        "@me/old.nf-old-1234/notes.txt": "mine",
+      });
+      emptyLock(root);
+      await expect(new ProjectPackages(root, registry).restore()).rejects.toMatchObject({
+        code: "INVALID",
+      });
+      expect(readdirSync(join(folder, "@me")).sort()).toEqual(["old.nf-old-1234", "work"]);
+    });
+
+    it("writes nothing through a linked scope on install", async () => {
+      const root = project("linked-install");
+      const folder = victim(root, "nf_modules/@acme", { "notes.txt": "mine" });
+      const packages = new ProjectPackages(root, registry);
+      await expect(packages.install("@acme/shapes", "1.0.0")).rejects.toMatchObject({
+        code: "INVALID",
+      });
+      expect(readdirSync(folder)).toEqual(["notes.txt"]);
+      expect(existsSync(join(root, LOCK_FILE))).toBe(false);
+    });
+
+    it("refuses a linked tsconfig.json, list or lock, and reads or writes none of them", async () => {
+      const root = project("linked-files");
+      const packages = new ProjectPackages(root, registry);
+      await packages.install("@acme/shapes", "1.0.0");
+      const link = (file: string, target: string) => {
+        rmSync(join(root, file), { force: true });
+        symlinkSync(target, join(root, file));
+      };
+      const refused = { code: "INVALID", message: expect.stringMatching(/symbolic link/) };
+
+      const outside = join(workspace, "linked-files-tsconfig.json");
+      writeFileSync(outside, "{}\n");
+      link("tsconfig.json", outside);
+      await expect(packages.restore()).rejects.toMatchObject(refused);
+      expect(readFileSync(outside, "utf8")).toBe("{}\n");
+      const nowhere = join(workspace, "linked-files-nowhere.json");
+      link("tsconfig.json", nowhere);
+      await expect(packages.restore()).rejects.toMatchObject(refused);
+      expect(existsSync(nowhere)).toBe(false);
+      rmSync(join(root, "tsconfig.json"));
+
+      const list = join(workspace, "linked-files-list.json");
+      writeFileSync(list, JSON.stringify({ packages: { "@acme/render": "^1.0.0" } }));
+      const lockText = read(root, LOCK_FILE);
+      link(PACKAGES_FILE, list);
+      await expect(packages.install("@acme/shapes", "1.0.0")).rejects.toMatchObject(refused);
+      expect(existsSync(join(root, "nf_modules/@acme/render"))).toBe(false);
+      rmSync(join(root, PACKAGES_FILE));
+
+      const lock = join(workspace, "linked-files-lock.json");
+      writeFileSync(lock, lockText);
+      link(LOCK_FILE, lock);
+      rmSync(join(root, "nf_modules"), { recursive: true });
+      await expect(packages.restore()).rejects.toMatchObject(refused);
+      expect(existsSync(join(root, "nf_modules"))).toBe(false);
+    });
+
+    it("refuses a linked package folder", async () => {
+      const root = project("linked-entry");
+      const folder = victim(root, "nf_modules/@acme/shapes", { "notes.txt": "mine" });
+      emptyLock(root);
+      await expect(new ProjectPackages(root, registry).restore()).rejects.toMatchObject({
+        code: "INVALID",
+      });
+      expect(readdirSync(folder)).toEqual(["notes.txt"]);
+      expect(existsSync(join(root, "nf_modules/@acme/shapes"))).toBe(true);
+    });
   });
 
   it("runs changes of one project one after the other", async () => {

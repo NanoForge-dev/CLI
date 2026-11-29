@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import semver from "semver";
 
@@ -8,7 +8,14 @@ import { ItemName, MANIFEST_FILE, type RegistryItem } from "../item/item.schema"
 import { RegistryError } from "../registry/registry.exception";
 import type { Registry } from "../registry/registry.type";
 import { withPathsEntry, withoutPathsEntry } from "../tsconfig-paths";
-import { installedNames, setAside, sweepAside, writeAtomically } from "./modules-folder";
+import {
+  assertNoLinks,
+  assertNotLink,
+  installedNames,
+  setAside,
+  sweepAside,
+  writeAtomically,
+} from "./modules-folder";
 import { type Lock, PackagesList, PackagesLock } from "./packages-file.schema";
 import { LOCK_FILE, MODULES_DIR, PACKAGES_FILE } from "./project-packages.const";
 import type { InstalledPackage, OutdatedPackage } from "./project-packages.type";
@@ -135,6 +142,7 @@ export class ProjectPackages {
   restore(): Promise<InstalledPackage[]> {
     return this._queue(async () => {
       const lock = await this._readLock();
+      await assertNoLinks(join(this.root, MODULES_DIR));
       await sweepAside(join(this.root, MODULES_DIR));
       for (const name of await installedNames(join(this.root, MODULES_DIR))) {
         if (!(name in lock)) await rm(this._folder(name), { recursive: true, force: true });
@@ -227,7 +235,10 @@ export class ProjectPackages {
           asked.every(({ range }) => semver.satisfies(version, range));
         const locked = lock[name]?.version;
         const version =
-          locked && !refresh.has(name) && fits(locked)
+          locked &&
+          !refresh.has(name) &&
+          fits(locked) &&
+          found.versions.some((entry) => entry.version === locked)
             ? locked
             : found.versions
                 .map((entry) => entry.version)
@@ -250,6 +261,7 @@ export class ProjectPackages {
       if (settled) break;
     }
 
+    await assertNoLinks(join(this.root, MODULES_DIR));
     await sweepAside(join(this.root, MODULES_DIR));
     const nextLock: Lock = {};
     /** Folders replaced or removed, set aside until everything is written. */
@@ -260,7 +272,10 @@ export class ProjectPackages {
       for (const [name, version] of [...picks].sort(([a], [b]) => a.localeCompare(b))) {
         const entry = (await item(name)).versions.find(
           (candidate) => candidate.version === version,
-        )!;
+        );
+        /** Unreachable while picks come from `found.versions`: guards what the old `!` assumed. */
+        if (!entry)
+          throw new RegistryError("NOT_FOUND", `${name}@${version} is not in the registry`);
         const current = lock[name];
         if (current?.version === version && current.sha256 && current.sha256 !== entry.sha256) {
           throw new RegistryError(
@@ -320,6 +335,7 @@ export class ProjectPackages {
   /** Import paths of the installed packages (root tsconfig). The project's .gitignore is its own. */
   private async _syncProjectFiles(lock: Lock, previous: readonly string[] = []): Promise<void> {
     const tsconfig = join(this.root, "tsconfig.json");
+    await assertNotLink(tsconfig);
     const original = await readFile(tsconfig, "utf8").catch(() => undefined);
     let text = original ?? "{}\n";
     for (const name of previous) {
@@ -327,11 +343,13 @@ export class ProjectPackages {
     }
     for (const name of Object.keys(lock))
       text = withPathsEntry(text, `${name}/*`, `./${MODULES_DIR}/${name}/*`);
+    // A rename replaces a linked tsconfig.json instead of writing through it, out of the project.
     if (text !== original && (original !== undefined || Object.keys(lock).length))
-      await writeFile(tsconfig, text);
+      await writeAtomically(tsconfig, text);
   }
 
   private async _readRawList(): Promise<Record<string, unknown>> {
+    await assertNotLink(join(this.root, PACKAGES_FILE));
     const text = await readFile(join(this.root, PACKAGES_FILE), "utf8").catch(() => undefined);
     if (text === undefined) return {};
     try {
@@ -352,6 +370,7 @@ export class ProjectPackages {
   }
 
   private async _readLock(): Promise<Lock> {
+    await assertNotLink(join(this.root, LOCK_FILE));
     const text = await readFile(join(this.root, LOCK_FILE), "utf8").catch(() => undefined);
     if (text === undefined) return {};
     let json: unknown;
@@ -372,7 +391,7 @@ export class ProjectPackages {
   /** Puts back a file's previous text, or removes it when there was none. */
   private async _restoreText(file: string, text: string | undefined): Promise<void> {
     const path = join(this.root, file);
-    await (text === undefined ? rm(path, { force: true }) : writeFile(path, text)).catch(
+    await (text === undefined ? rm(path, { force: true }) : writeAtomically(path, text)).catch(
       () => undefined,
     );
   }
