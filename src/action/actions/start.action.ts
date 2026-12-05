@@ -1,6 +1,6 @@
 import { type ClientConfig, defaultClientConfig, defaultServerConfig } from "@nanoforge-dev/config";
 import dotenv from "dotenv";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "path";
 
 import {
@@ -141,6 +141,12 @@ export class StartAction extends AbstractAction {
         throw new CLIError(
           `TLS file not found: ${path}.`,
           "Check the --cert and --key paths (relative to the current folder) or 'tls' in your nanoforge.config.ts (relative to the project).",
+        );
+      }
+      if (statSync(path).isDirectory()) {
+        throw new CLIError(
+          `TLS path is a folder, not a file: ${path}.`,
+          "Point --cert and --key, or 'tls' in your nanoforge.config.ts, at the certificate and key files themselves.",
         );
       }
     }
