@@ -209,6 +209,20 @@ describe("StartAction.resolveTLS", () => {
     expect(() => tls(new Map(), config)).toThrow(join(project, "nope.pem"));
   });
 
+  it("should throw a CLIError naming the folder when the certificate or key is a folder", () => {
+    const folder = join(project, "certs");
+    fs.mkdirSync(folder);
+
+    const certFolder = clientConfig({ enable: true, cert: "certs", key: "key.pem" });
+    const keyFolder = clientConfig({ enable: true, cert: "cert.pem", key: "certs" });
+
+    expect(() => tls(new Map(), certFolder)).toThrow(CLIError);
+    expect(() => tls(new Map(), certFolder)).toThrow(
+      `TLS path is a folder, not a file: ${folder}.`,
+    );
+    expect(() => tls(new Map(), keyFolder)).toThrow(`TLS path is a folder, not a file: ${folder}.`);
+  });
+
   it("should throw a CLIError when TLS is requested without a certificate", () => {
     const options: Input = new Map([["key", { value: flag("key.pem") }]]);
 
