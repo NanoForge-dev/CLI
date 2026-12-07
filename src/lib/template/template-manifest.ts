@@ -36,8 +36,8 @@ export const templateFolder = (raw: Uint8Array | undefined, name: string): strin
   const entry = templates.find((template) => template.name === name);
   if (!entry)
     throw new ManifestError(
-      // Names come from the network: in the message, which the error printer cleans.
-      `The template repository has no template named "${name}" (available: ${templates.map((template) => template.name).join(", ") || "none"})`,
+      // Names come from the network: quoted (no line breaks), in the message the error printer cleans.
+      `The template repository has no template named "${name}" (available: ${templates.map((template) => JSON.stringify(template.name)).join(", ") || "none"})`,
       "Pick one of the available templates: org/repo/<template>.",
     );
   const folder = posix.normalize(entry.path).replace(/\/+$/, "");

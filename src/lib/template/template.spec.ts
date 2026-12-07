@@ -50,10 +50,10 @@ describe("templateFolder", () => {
     expect(templateFolder(manifest([{ name: "default", path: "." }]), "default")).toBe("");
   });
 
-  it("lists the available templates when the name is unknown", () => {
-    expect(() => templateFolder(manifest([{ name: "basic", path: "basic" }]), "default")).toThrow(
-      'no template named "default"',
-    );
+  it("lists the available templates, quoted, when the name is unknown", () => {
+    expect(() =>
+      templateFolder(manifest([{ name: "basic\nfake", path: "basic" }]), "default"),
+    ).toThrow('no template named "default" (available: "basic\\nfake")');
   });
 
   it.each(["../outside", "/etc", "a/../../b", "C:/x", "a\\b"])("refuses the path %j", (path) => {
@@ -130,6 +130,19 @@ describe("fetchTemplate", () => {
     );
     await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
       "Template download failed: https://github.com/org/repo/archive/HEAD.zip (fetch failed)",
+    );
+  });
+
+  it("says when the download is cut short", async () => {
+    const body = new ReadableStream({
+      pull: (controller) => controller.error(new Error("terminated")),
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body)),
+    );
+    await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
+      "Template download failed: https://github.com/org/repo/archive/HEAD.zip (terminated)",
     );
   });
 

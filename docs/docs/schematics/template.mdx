@@ -96,7 +96,8 @@ In file and folder names:
 
 - `__<variable>__` is replaced by the variable: `main.__language__.template` becomes `main.ts`.
   Only the variables above and `dot` are replaced: other names, like `__tests__` or
-  `__mocks__`, stay as written.
+  `__mocks__`, stay as written. Angular's path pipes (`__name@dasherize__`) are not supported:
+  use a helper in a `.template` file instead.
 - `__dot__gitignore` becomes `.gitignore`, so a dot file can sit in the repository without being
   read as one.
 - A `.template` suffix is removed after the file is rendered. It also stops tools from reading

@@ -27,28 +27,30 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** The body of a download, stopped past the size the registry lib reads. */
 const download = async (url: string): Promise<Uint8Array> => {
-  const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }).catch(
-    (error: unknown) => {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    if (!response.ok || !response.body)
       throw new CLIError(
-        `Template download failed: ${url} (${error instanceof Error ? error.message : String(error)})`,
-        "Check your network connection and try again.",
+        `Template download failed: ${url} answered ${response.status}`,
+        "Check that the repository exists and is public.",
       );
-    },
-  );
-  if (!response.ok || !response.body)
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > MAX_ARCHIVE_BYTES)
+        throw new CLIError(`Template download failed: ${url} is larger than 64 MiB`);
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+  } catch (error) {
+    // Connection, timeout or a body cut short: said as a download failure.
+    if (error instanceof CLIError) throw error;
     throw new CLIError(
-      `Template download failed: ${url} answered ${response.status}`,
-      "Check that the repository exists and is public.",
+      `Template download failed: ${url} (${error instanceof Error ? error.message : String(error)})`,
+      "Check your network connection and try again.",
     );
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > MAX_ARCHIVE_BYTES)
-      throw new CLIError(`Template download failed: ${url} is larger than 64 MiB`);
-    chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
 };
 
 /** The files of a GitHub archive, without the `<repo>-<sha>/` folder they all sit in. */
