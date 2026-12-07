@@ -22,7 +22,9 @@ describe("template schematic", () => {
       "<% if (server) { %>server<% } else { %>solo<% } %> <%= classify(name) %>\n",
     );
     writeFileSync(join(source, "__dot__gitignore"), "node_modules\n");
-    writeFileSync(join(source, "README.md"), "# <%= name %>\n");
+    writeFileSync(join(source, "README.md"), "Use <%= name %> in a .template file\n");
+    mkdirSync(join(source, "src", "__tests__"), { recursive: true });
+    writeFileSync(join(source, "src", "__tests__", "main.spec.ts"), "test\n");
 
     tree = await runner.runSchematic("template", {
       source,
@@ -48,11 +50,27 @@ describe("template schematic", () => {
     expect(tree.files).toContain("/my-game/.gitignore");
   });
 
-  it("renders files without the .template suffix too", () => {
-    expect(tree.readContent("/my-game/README.md")).toBe(`# my-game${EOL}`);
+  it("copies files without the .template suffix as they are", () => {
+    expect(tree.readContent("/my-game/README.md")).toBe("Use <%= name %> in a .template file\n");
+  });
+
+  it("keeps __names__ that are not options, like __tests__", () => {
+    expect(tree.readContent("/my-game/src/__tests__/main.spec.ts")).toBe("test\n");
   });
 
   it("writes nothing outside the project directory", () => {
     expect(tree.files.every((file) => file.startsWith("/my-game/"))).toBe(true);
+  });
+
+  it("refuses a file name that would leave the project", async () => {
+    const escaping = mkdtempSync(join(tmpdir(), "nf-template-e2e-"));
+    writeFileSync(join(escaping, "__dot____dot__"), "x\n");
+    try {
+      await expect(
+        runner.runSchematic("template", { source: escaping, directory: "my-game" }),
+      ).rejects.toThrow("is invalid");
+    } finally {
+      rmSync(escaping, { recursive: true, force: true });
+    }
   });
 });
