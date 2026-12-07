@@ -52,7 +52,8 @@ of the built-in project. The value is `org/repo/template`, or `org/repo` for the
 `nf new` downloads the default branch of the repository (branches, tags and private repositories
 are not supported), reads its `nanoforge.manifest.json` to find the folder of the template, and
 renders that folder with the answers of the questions. The rest of the command (install, git) runs
-as usual. The download is checked before any question is asked, so a wrong name fails first.
+as usual. A malformed `--template` value fails before any question is asked; the repository is
+downloaded after the questions.
 
 The template picks every generated file: `--server` only sets the `server` variable that the
 template can read. [Write a template](../schematics/template) explains the repository layout.

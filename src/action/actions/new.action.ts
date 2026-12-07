@@ -20,7 +20,7 @@ import { getNewGitRemoteInputOrAsk } from "@lib/input/inputs/new/git-remote.inpu
 import { getNewGitOrAsk } from "@lib/input/inputs/new/git.input";
 import { PackageManagerFactory } from "@lib/package-manager";
 import { Collection, CollectionFactory } from "@lib/schematics";
-import { fetchTemplate, parseTemplateRef } from "@lib/template";
+import { type TemplateRef, fetchTemplate, parseTemplateRef } from "@lib/template";
 import { Messages } from "@lib/ui";
 
 import { AbstractAction, type HandleResult } from "../abstract.action";
@@ -48,16 +48,12 @@ export class NewAction extends AbstractAction {
 
   public async handle(_args: Input, options: Input): Promise<HandleResult> {
     const cwdDirectory = getDirectoryInput(options);
-    const templateRef = getStringInput(options, "template");
-    // Fetched before the questions: a wrong template fails before anything is asked.
-    const template = templateRef ? await fetchTemplate(parseTemplateRef(templateRef)) : undefined;
-    let values: NewValues;
-    try {
-      values = await this.collectValues(options);
-      await this.scaffold(values, cwdDirectory, template?.source);
-    } finally {
-      await template?.cleanup();
-    }
+    const templateInput = getStringInput(options, "template");
+    // Parsed before the questions: a malformed template fails before anything is asked.
+    const template = templateInput ? parseTemplateRef(templateInput) : undefined;
+    const values = await this.collectValues(options);
+
+    await this.scaffold(values, cwdDirectory, template);
 
     let res = true;
 
@@ -93,7 +89,11 @@ export class NewAction extends AbstractAction {
     };
   }
 
-  private async scaffold(values: NewValues, directory: string, template?: string): Promise<void> {
+  private async scaffold(
+    values: NewValues,
+    directory: string,
+    template?: TemplateRef,
+  ): Promise<void> {
     const collection = CollectionFactory.create(Collection.NANOFORGE, directory);
 
     console.info();
@@ -126,7 +126,21 @@ export class NewAction extends AbstractAction {
     });
   }
 
-  private generateFromTemplate(
+  // Downloaded after the questions: a Ctrl+C at a prompt leaves no temporary folder behind.
+  private async generateFromTemplate(
+    collection: ReturnType<typeof CollectionFactory.create>,
+    values: NewValues,
+    template: TemplateRef,
+  ) {
+    const { source, cleanup } = await fetchTemplate(template);
+    try {
+      await this.renderTemplate(collection, values, source);
+    } finally {
+      await cleanup();
+    }
+  }
+
+  private renderTemplate(
     collection: ReturnType<typeof CollectionFactory.create>,
     values: NewValues,
     source: string,

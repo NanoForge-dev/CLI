@@ -98,7 +98,7 @@ describe("nf new -t", () => {
 
     expect(exitCode, output).not.toBe(0);
     expect(output).toContain('no template named "nope"');
-    expect(output).toContain("default, basic");
+    expect(output).toContain("available: default, basic");
     expect(existsSync(resolve(tmpDir, "from-nope"))).toBe(false);
   });
 
