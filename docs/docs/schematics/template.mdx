@@ -74,8 +74,10 @@ A template can't declare options of its own: it works with these ones only.
 
 ## Writing the files
 
-Contents are rendered with [EJS-style tags](https://github.com/angular/angular-cli/tree/main/packages/angular_devkit/schematics):
-`<%= value %>` prints a value, `<% code %>` runs code.
+Files whose name ends with `.template` are rendered with
+[EJS-style tags](https://github.com/angular/angular-cli/tree/main/packages/angular_devkit/schematics):
+`<%= value %>` prints a value, `<% code %>` runs code. Other files are copied as they are, so a
+README or a script can hold `<%` without being rendered.
 
 ```
 {
@@ -93,10 +95,12 @@ Besides the variables above, the files can use:
 In file and folder names:
 
 - `__<variable>__` is replaced by the variable: `main.__language__.template` becomes `main.ts`.
+  Only the variables above and `dot` are replaced: other names, like `__tests__` or
+  `__mocks__`, stay as written.
 - `__dot__gitignore` becomes `.gitignore`, so a dot file can sit in the repository without being
   read as one.
-- A `.template` suffix is removed. It stops tools from reading the file as code before it is
-  rendered. Files without the suffix are rendered too.
+- A `.template` suffix is removed after the file is rendered. It also stops tools from reading
+  the file as code in the template repository.
 
 The files are written in the project folder, `--path` or the project name.
 
@@ -106,4 +110,5 @@ The files are written in the project folder, `--path` or the project name.
 - Private repositories, and anything that isn't on GitHub.
 - Options of a template of its own, and conditional files: a file is always written. Use a
   `<% %>` block to leave its content empty, or put the variants in separate templates.
-- Archives larger than 64 MiB.
+- Repositories whose archive is larger than 64 MiB, or holds more than 20,000 files or 256 MiB
+  unpacked. The whole repository counts, not only the folder of the template.

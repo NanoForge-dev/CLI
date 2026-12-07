@@ -106,7 +106,9 @@ describe("fetchTemplate", () => {
     });
 
     const { source, cleanup } = await fetchTemplate(parseTemplateRef("org/repo/basic"));
-    expect(fetch).toHaveBeenCalledWith("https://github.com/org/repo/archive/HEAD.zip");
+    expect(fetch).toHaveBeenCalledWith("https://github.com/org/repo/archive/HEAD.zip", {
+      signal: expect.any(AbortSignal),
+    });
     expect(readFileSync(join(source, "README.md.template"), "utf-8")).toBe("# <%= name %>");
     expect(existsSync(join(source, "x.txt"))).toBe(false);
 
@@ -117,6 +119,18 @@ describe("fetchTemplate", () => {
   it("says when the repository can't be downloaded", async () => {
     await serve({}, 404);
     await expect(fetchTemplate(parseTemplateRef("org/missing"))).rejects.toThrow("answered 404");
+  });
+
+  it("says when the network fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
+      "Template download failed: https://github.com/org/repo/archive/HEAD.zip (fetch failed)",
+    );
   });
 
   it("refuses a template folder with no file", async () => {

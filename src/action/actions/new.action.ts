@@ -50,7 +50,7 @@ export class NewAction extends AbstractAction {
     const cwdDirectory = getDirectoryInput(options);
     const templateInput = getStringInput(options, "template");
     // Parsed before the questions: a malformed template fails before anything is asked.
-    const template = templateInput ? parseTemplateRef(templateInput) : undefined;
+    const template = templateInput === undefined ? undefined : parseTemplateRef(templateInput);
     const values = await this.collectValues(options);
 
     await this.scaffold(values, cwdDirectory, template);

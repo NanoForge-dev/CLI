@@ -22,9 +22,19 @@ export interface TemplateSource {
 const archiveUrl = ({ owner, repo }: TemplateRef) =>
   `https://github.com/${owner}/${repo}/archive/HEAD.zip`;
 
+/** As the registry client's timeout. */
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+
 /** The body of a download, stopped past the size the registry lib reads. */
 const download = async (url: string): Promise<Uint8Array> => {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }).catch(
+    (error: unknown) => {
+      throw new CLIError(
+        `Template download failed: ${url} (${error instanceof Error ? error.message : String(error)})`,
+        "Check your network connection and try again.",
+      );
+    },
+  );
   if (!response.ok || !response.body)
     throw new CLIError(
       `Template download failed: ${url} answered ${response.status}`,

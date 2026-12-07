@@ -1,6 +1,5 @@
 import { zipFolder } from "@nanoforge-dev/registry";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -17,8 +16,9 @@ const write = (path: string, content: string) => {
   writeFileSync(path, content);
 };
 
-const leftoverTemplates = () =>
-  readdirSync(tmpdir()).filter((name) => name.startsWith("nf-template-")).length;
+// The CLI's temporary folder, apart from the one other tests use: a leftover is this test's.
+const cliTmpDir = resolve(tmpDir, "os-tmp");
+const leftoverTemplates = () => readdirSync(cliTmpDir).length;
 
 const newFromTemplate = (template: string, name: string) =>
   runCli(
@@ -45,11 +45,15 @@ const newFromTemplate = (template: string, name: string) =>
         ...process.env,
         NODE_OPTIONS: `--import ${FETCH_MOCK_PATH}`,
         MOCK_TEMPLATE_ZIP: zipPath,
+        TMPDIR: cliTmpDir,
+        TEMP: cliTmpDir,
+        TMP: cliTmpDir,
       },
     },
   );
 
 beforeAll(async () => {
+  mkdirSync(cliTmpDir, { recursive: true });
   // A repository archive as GitHub serves it: every file under `<repo>-<sha>/`.
   const repo = resolve(tmpDir, "repo", "templates-abc123");
   write(
@@ -63,7 +67,10 @@ beforeAll(async () => {
     }),
   );
   write(resolve(repo, "templates/default/package.json.template"), '{ "name": "<%= name %>" }\n');
-  write(resolve(repo, "templates/basic/BASIC.md"), "<%= name %> uses <%= packageManager %>\n");
+  write(
+    resolve(repo, "templates/basic/BASIC.md.template"),
+    "<%= name %> uses <%= packageManager %>\n",
+  );
   writeFileSync(zipPath, await zipFolder(resolve(tmpDir, "repo")));
 });
 
@@ -73,7 +80,6 @@ afterAll(() => {
 
 describe("nf new -t", () => {
   it("creates the project from the default template of org/repo", async () => {
-    const before = leftoverTemplates();
     const { exitCode, output } = await newFromTemplate("org/templates", "from-default");
 
     expect(exitCode, output).toBe(0);
@@ -81,7 +87,7 @@ describe("nf new -t", () => {
       { name: "from-default" },
     );
     expect(existsSync(resolve(tmpDir, "from-default/BASIC.md"))).toBe(false);
-    expect(leftoverTemplates()).toBe(before);
+    expect(leftoverTemplates()).toBe(0);
   });
 
   it("creates the project from the named template of org/repo/template", async () => {

@@ -128,11 +128,12 @@ nf new -t acme/nf-templates/platformer
 
 ## Common errors
 
-- **`Template download failed`.** The repository doesn't exist or isn't public, or the archive is
-  larger than 64 MiB.
+- **`Template download failed`.** The repository doesn't exist or isn't public, the network is
+  down, or the archive is larger than 64 MiB.
+- **`The archive is too large`.** The repository holds more than 20,000 files or 256 MiB
+  unpacked. The whole repository counts, not only the folder of the template.
 - **`The template repository has no template named ...`.** The name isn't listed in the
   `templates` of its manifest. The error lists the available names.
-
 - **The install fails.** The project is still generated. Fix the cause (network, package manager
   missing), then run the install command of your package manager in the project folder.
 - **The generation fails right away.** Check `--package-manager` (`npm`, `yarn`, `pnpm` or `bun`)

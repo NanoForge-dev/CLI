@@ -50,3 +50,15 @@ describe("NewAction git setup", () => {
     expect(setupGit).not.toHaveBeenCalled();
   });
 });
+
+describe("NewAction template", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("refuses an empty --template before any question", async () => {
+    const collect = vi.spyOn(proto, "collectValues");
+    const options = new Map([["template", { value: "" }]]) as Input;
+
+    await expect(new NewAction().handle(new Map() as Input, options)).rejects.toThrow("--template");
+    expect(collect).not.toHaveBeenCalled();
+  });
+});
