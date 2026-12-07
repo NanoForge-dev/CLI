@@ -59,16 +59,16 @@ nf-templates/
 The CLI gives every template the same options, filled with the answers of `nf new`. They are the
 variables of the files:
 
-| Variable         | Type                           | Description                                                          |
-| ---------------- | ------------------------------ | -------------------------------------------------------------------- |
-| `name`           | string                         | Name of the project.                                                 |
-| `language`       | `ts` or `js`                   | Language of the generated code.                                      |
-| `strict`         | boolean                        | Strict type checking.                                                |
-| `packageManager` | `npm`, `yarn`, `pnpm` or `bun` | Package manager of the project.                                      |
-| `server`         | boolean                        | Whether the project has a server (`--server`).                       |
-| `docker`         | boolean                        | Whether to generate the Docker files (`--docker`).                   |
-| `editor`         | boolean                        | Whether to add the editor dependencies (`--editor`).                 |
-| `agents`         | boolean                        | Whether to generate `AGENTS.md` and `CLAUDE.md` (not `--no-agents`). |
+| Variable         | Type                           | Description                                                            |
+| ---------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `name`           | string                         | Name of the project.                                                   |
+| `language`       | `ts` or `js`                   | Language of the generated code.                                        |
+| `strict`         | boolean                        | Strict type checking.                                                  |
+| `packageManager` | `npm`, `yarn`, `pnpm` or `bun` | Package manager of the project.                                        |
+| `server`         | boolean                        | Whether the project has a server (`--server`, `false` by default).     |
+| `docker`         | boolean                        | Whether to generate the Docker files (`--docker`, `false` by default). |
+| `editor`         | boolean                        | Whether to add the editor dependencies (`--editor`).                   |
+| `agents`         | boolean                        | Whether to generate `AGENTS.md` and `CLAUDE.md` (not `--no-agents`).   |
 
 A template can't declare options of its own: it works with these ones only.
 

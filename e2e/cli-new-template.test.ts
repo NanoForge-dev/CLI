@@ -33,9 +33,8 @@ const newFromTemplate = (template: string, name: string) =>
       "--strict",
       "--package-manager",
       "bun",
-      "--no-server",
+      // No --server or --docker: a template doesn't ask them, so nothing waits on stdin.
       "--skip-install",
-      "--no-docker",
       "--no-git",
       "-d",
       tmpDir,

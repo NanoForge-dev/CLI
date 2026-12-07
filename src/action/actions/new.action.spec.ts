@@ -54,6 +54,40 @@ describe("NewAction git setup", () => {
 describe("NewAction template", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  const flags = (entries: Record<string, unknown>) =>
+    new Map(
+      Object.entries({
+        name: "app",
+        packageManager: "npm",
+        language: "ts",
+        strict: true,
+        skipInstall: true,
+        git: false,
+        ...entries,
+      }).map(([key, value]) => [key, { value }]),
+    ) as Input;
+  const collect = (inputs: Input, fromTemplate: boolean) =>
+    (
+      NewAction.prototype as unknown as {
+        collectValues: (inputs: Input, fromTemplate: boolean) => Promise<Record<string, unknown>>;
+      }
+    ).collectValues(inputs, fromTemplate);
+
+  it("does not ask the server and docker questions for a template", async () => {
+    expect(await collect(flags({}), true)).toMatchObject({ multiplayer: false, docker: false });
+  });
+
+  it("still passes --server and --docker to a template", async () => {
+    expect(await collect(flags({ server: true, docker: true }), true)).toMatchObject({
+      multiplayer: true,
+      docker: true,
+    });
+  });
+
+  it("still asks the server question without a template", async () => {
+    await expect(collect(flags({}), false)).rejects.toThrow("--server or --no-server");
+  });
+
   it("refuses an empty --template before any question", async () => {
     const collect = vi.spyOn(proto, "collectValues");
     const options = new Map([["template", { value: "" }]]) as Input;

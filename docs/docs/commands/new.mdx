@@ -55,8 +55,9 @@ renders that folder with the answers of the questions. The rest of the command (
 as usual. A malformed `--template` value fails before any question is asked; the repository is
 downloaded after the questions.
 
-The template picks every generated file: `--server` only sets the `server` variable that the
-template can read. [Write a template](../schematics/template) explains the repository layout.
+The template picks every generated file, so the server and Docker questions are not asked:
+`--server` and `--docker` only set the `server` and `docker` variables the template can read
+(`false` when not given). [Write a template](../schematics/template) explains the repository layout.
 
 <Warning>
   A template can contain code that runs on your machine while the project is generated. Only use

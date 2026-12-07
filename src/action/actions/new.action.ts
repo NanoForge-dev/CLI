@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { GitRunner } from "@lib/git/git-runner";
 import {
   type Input,
+  getBooleanInputWithDefault,
   getDirectoryInput,
   getEditorInput,
   getNewAgentsInput,
@@ -51,7 +52,7 @@ export class NewAction extends AbstractAction {
     const templateInput = getStringInput(options, "template");
     // Parsed before the questions: a malformed template fails before anything is asked.
     const template = templateInput === undefined ? undefined : parseTemplateRef(templateInput);
-    const values = await this.collectValues(options);
+    const values = await this.collectValues(options, template !== undefined);
 
     await this.scaffold(values, cwdDirectory, template);
 
@@ -68,15 +69,20 @@ export class NewAction extends AbstractAction {
     return { success: res };
   }
 
-  private async collectValues(inputs: Input): Promise<NewValues> {
+  // A template picks its own files: the server and docker questions are skipped, their flags still reach it.
+  private async collectValues(inputs: Input, fromTemplate = false): Promise<NewValues> {
     const values: Omit<NewValues, "directory" | "gitRemote"> = {
       name: await getNewNameInputOrAsk(inputs),
       packageManager: await getNewPackageManagerInputOrAsk(inputs),
       language: await getNewLanguageInputOrAsk(inputs),
       strict: await getNewStrictOrAsk(inputs),
-      multiplayer: await getNewServerOrAsk(inputs),
+      multiplayer: fromTemplate
+        ? getBooleanInputWithDefault(inputs, "server", false)
+        : await getNewServerOrAsk(inputs),
       skipInstall: await getNewSkipInstallOrAsk(inputs),
-      docker: await getNewDockerOrAsk(inputs),
+      docker: fromTemplate
+        ? getBooleanInputWithDefault(inputs, "docker", false)
+        : await getNewDockerOrAsk(inputs),
       agents: getNewAgentsInput(inputs),
       editor: getEditorInput(inputs),
       git: await getNewGitOrAsk(inputs),
