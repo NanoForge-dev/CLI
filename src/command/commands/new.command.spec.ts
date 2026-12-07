@@ -61,4 +61,15 @@ describe("NewCommand", () => {
     expect(options.has("lint")).toBe(false);
     expect(options.has("initFunctions")).toBe(false);
   });
+
+  it.each([["-t"], ["--template"]])(
+    "passes %s to the action as the template input",
+    async (flag) => {
+      const { run, parse } = setup();
+      await parse("--name", "demo", flag, "org/repo/basic");
+
+      const options = run.mock.calls[0]?.[1] as Input;
+      expect(options.get("template")).toEqual({ value: "org/repo/basic" });
+    },
+  );
 });

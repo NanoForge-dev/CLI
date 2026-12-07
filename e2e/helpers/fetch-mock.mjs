@@ -8,11 +8,16 @@
  *                         registry's read routes, through the registry lib's own stand-in
  *   MOCK_REGISTRY_LOG     a file each request is appended to, as a JSON line
  *                         (`{ method, url, authorization, files }`, files of a published archive)
+ *   MOCK_TEMPLATE_ZIP     a zip served for every https://github.com/ URL (`nf new -t` downloads)
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 
 const mockStatus = parseInt(process.env.MOCK_REGISTRY_STATUS ?? "200", 10);
-const { MOCK_REGISTRY_DIR: dir, MOCK_REGISTRY_LOG: log } = process.env;
+const {
+  MOCK_REGISTRY_DIR: dir,
+  MOCK_REGISTRY_LOG: log,
+  MOCK_TEMPLATE_ZIP: templateZip,
+} = process.env;
 
 const registry = dir
   ? await import("@nanoforge-dev/registry").then(({ DirectoryRegistry, serveRegistry }) =>
@@ -34,6 +39,8 @@ globalThis.fetch = async (url, options = {}) => {
     const files = await filesOf(options.body);
     appendFileSync(log, `${JSON.stringify({ method, url: String(url), authorization, files })}\n`);
   }
+  if (templateZip && String(url).startsWith("https://github.com/"))
+    return new Response(readFileSync(templateZip), { status: mockStatus });
   if (mockStatus < 200 || mockStatus >= 300)
     return Response.json({ message: "Unauthorized" }, { status: mockStatus });
   if (registry && method === "GET") return registry(url);

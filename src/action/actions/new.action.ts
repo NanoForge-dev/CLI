@@ -14,11 +14,13 @@ import {
   getNewSkipInstallOrAsk,
   getNewStrictOrAsk,
   getPathInput,
+  getStringInput,
 } from "@lib/input";
 import { getNewGitRemoteInputOrAsk } from "@lib/input/inputs/new/git-remote.input";
 import { getNewGitOrAsk } from "@lib/input/inputs/new/git.input";
 import { PackageManagerFactory } from "@lib/package-manager";
 import { Collection, CollectionFactory } from "@lib/schematics";
+import { fetchTemplate, parseTemplateRef } from "@lib/template";
 import { Messages } from "@lib/ui";
 
 import { AbstractAction, type HandleResult } from "../abstract.action";
@@ -46,9 +48,16 @@ export class NewAction extends AbstractAction {
 
   public async handle(_args: Input, options: Input): Promise<HandleResult> {
     const cwdDirectory = getDirectoryInput(options);
-    const values = await this.collectValues(options);
-
-    await this.scaffold(values, cwdDirectory);
+    const templateRef = getStringInput(options, "template");
+    // Fetched before the questions: a wrong template fails before anything is asked.
+    const template = templateRef ? await fetchTemplate(parseTemplateRef(templateRef)) : undefined;
+    let values: NewValues;
+    try {
+      values = await this.collectValues(options);
+      await this.scaffold(values, cwdDirectory, template?.source);
+    } finally {
+      await template?.cleanup();
+    }
 
     let res = true;
 
@@ -84,14 +93,16 @@ export class NewAction extends AbstractAction {
     };
   }
 
-  private async scaffold(values: NewValues, directory: string): Promise<void> {
+  private async scaffold(values: NewValues, directory: string, template?: string): Promise<void> {
     const collection = CollectionFactory.create(Collection.NANOFORGE, directory);
 
     console.info();
     console.info(Messages.NEW_GENERATION_START);
     console.info();
 
-    if (values.multiplayer) {
+    if (template) {
+      await this.generateFromTemplate(collection, values, template);
+    } else if (values.multiplayer) {
       await this.generateWorkspace(collection, values);
       await this.generateClientProject(collection, values);
       await this.generateServerProject(collection, values);
@@ -111,6 +122,25 @@ export class NewAction extends AbstractAction {
       strict: values.strict,
       packageManager: values.packageManager,
       docker: values.docker,
+      agents: values.agents,
+    });
+  }
+
+  private generateFromTemplate(
+    collection: ReturnType<typeof CollectionFactory.create>,
+    values: NewValues,
+    source: string,
+  ) {
+    return executeSchematic("Template", collection, "template", {
+      source,
+      name: values.name,
+      directory: values.directory,
+      language: values.language,
+      strict: values.strict,
+      packageManager: values.packageManager,
+      server: values.multiplayer,
+      docker: values.docker,
+      editor: values.editor,
       agents: values.agents,
     });
   }

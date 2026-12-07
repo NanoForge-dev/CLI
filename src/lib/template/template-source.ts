@@ -1,0 +1,73 @@
+import {
+  MANIFEST_FILE,
+  MAX_ARCHIVE_BYTES,
+  readArchive,
+  writeFolder,
+} from "@nanoforge-dev/registry";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { CLIError } from "@utils/errors";
+
+import { templateFolder } from "./template-manifest";
+import { type TemplateRef } from "./template-ref";
+
+/** A template downloaded to a temporary folder: `source` holds its files. */
+export interface TemplateSource {
+  source: string;
+  cleanup: () => Promise<void>;
+}
+
+const archiveUrl = ({ owner, repo }: TemplateRef) =>
+  `https://github.com/${owner}/${repo}/archive/HEAD.zip`;
+
+/** The body of a download, stopped past the size the registry lib reads. */
+const download = async (url: string): Promise<Uint8Array> => {
+  const response = await fetch(url);
+  if (!response.ok || !response.body)
+    throw new CLIError(
+      `Template download failed: ${url} answered ${response.status}`,
+      "Check that the repository exists and is public.",
+    );
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > MAX_ARCHIVE_BYTES)
+      throw new CLIError(`Template download failed: ${url} is larger than 64 MiB`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+};
+
+/** The files of a GitHub archive, without the `<repo>-<sha>/` folder they all sit in. */
+const repositoryFiles = (bytes: Uint8Array): Map<string, Uint8Array> =>
+  new Map(
+    [...readArchive(bytes)].map(([path, content]) => [path.slice(path.indexOf("/") + 1), content]),
+  );
+
+/** Downloads the repository of a template and writes the template's folder to a temporary folder. */
+export const fetchTemplate = async (ref: TemplateRef): Promise<TemplateSource> => {
+  const files = repositoryFiles(await download(archiveUrl(ref)));
+  const folder = templateFolder(files.get(MANIFEST_FILE), ref.template);
+  const prefix = folder ? `${folder}/` : "";
+  const templateFiles = new Map(
+    [...files]
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, content]) => [path.slice(prefix.length), content]),
+  );
+  if (!templateFiles.size)
+    throw new CLIError(`Template "${ref.template}" is empty: no file under ${folder}/`);
+
+  const root = await mkdtemp(join(tmpdir(), "nf-template-"));
+  const cleanup = () => rm(root, { recursive: true, force: true });
+  const source = join(root, "template");
+  try {
+    await writeFolder(templateFiles, source);
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+  return { source, cleanup };
+};
