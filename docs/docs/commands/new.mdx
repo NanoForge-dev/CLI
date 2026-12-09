@@ -24,23 +24,45 @@ nf new [options]
 
 The "Default" column is the answer that is preselected when `nf new` asks the question.
 
-| Option                                         | Type                           | Default         | Description                                                                                   |
-| ---------------------------------------------- | ------------------------------ | --------------- | --------------------------------------------------------------------------------------------- |
-| `-d, --directory <directory>`                  | path                           | `.`             | Folder the project folder is created in.                                                      |
-| `--name <name>`                                | string                         | `nanoforge-app` | Project name. Also the package name.                                                          |
-| `--path <path>`                                | path                           | the name        | Folder of the project, relative to `-d`.                                                      |
-| `--package-manager <packageManager>`           | `npm`, `yarn`, `pnpm` or `bun` | `npm`           | Package manager used to install the dependencies, and written into the generated files.       |
-| `--language <language>`                        | `ts` or `js`                   | `ts`            | Language of the generated code.                                                               |
-| `--strict` / `--no-strict`                     | boolean                        | `true`          | Strict type checking (`tsconfig.json`, or `jsconfig.json` for JavaScript).                    |
-| `--server` / `--no-server`                     | boolean                        | `false`         | Make a workspace with a client and a server app.                                              |
-| `--skip-install` / `--no-skip-install`         | boolean                        | `false`         | Don't install the dependencies.                                                               |
-| `--docker` / `--no-docker`                     | boolean                        | `true`          | Add a `Dockerfile` and a `.dockerignore`.                                                     |
-| `--git` / `--no-git`                           | boolean                        | `true`          | Run `git init` in the project.                                                                |
-| `--git-remote <gitRemote>` / `--no-git-remote` | URL                            | none            | Add this remote as `origin`. Only asked when git is on. `--no-git-remote` skips the question. |
-| `--editor`                                     | boolean                        | `false`         | Add the `nf editor .` instructions to the generated README.                                   |
-| `--no-agents`                                  | boolean                        | none            | Don't add the `AGENTS.md` and `CLAUDE.md` files, which are added unless this flag is passed.  |
+| Option                                         | Type                           | Default         | Description                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `-t, --template <template>`                    | string                         | none            | Create the project from a template of a GitHub repository: `org/repo/template`, or `org/repo` for its `default` template. See [Templates](#templates). |
+| `-d, --directory <directory>`                  | path                           | `.`             | Folder the project folder is created in.                                                                                                               |
+| `--name <name>`                                | string                         | `nanoforge-app` | Project name. Also the package name.                                                                                                                   |
+| `--path <path>`                                | path                           | the name        | Folder of the project, relative to `-d`.                                                                                                               |
+| `--package-manager <packageManager>`           | `npm`, `yarn`, `pnpm` or `bun` | `npm`           | Package manager used to install the dependencies, and written into the generated files.                                                                |
+| `--language <language>`                        | `ts` or `js`                   | `ts`            | Language of the generated code.                                                                                                                        |
+| `--strict` / `--no-strict`                     | boolean                        | `true`          | Strict type checking (`tsconfig.json`, or `jsconfig.json` for JavaScript).                                                                             |
+| `--server` / `--no-server`                     | boolean                        | `false`         | Make a workspace with a client and a server app.                                                                                                       |
+| `--skip-install` / `--no-skip-install`         | boolean                        | `false`         | Don't install the dependencies.                                                                                                                        |
+| `--docker` / `--no-docker`                     | boolean                        | `true`          | Add a `Dockerfile` and a `.dockerignore`.                                                                                                              |
+| `--git` / `--no-git`                           | boolean                        | `true`          | Run `git init` in the project.                                                                                                                         |
+| `--git-remote <gitRemote>` / `--no-git-remote` | URL                            | none            | Add this remote as `origin`. Only asked when git is on. `--no-git-remote` skips the question.                                                          |
+| `--editor`                                     | boolean                        | `false`         | Add the `nf editor .` instructions to the generated README.                                                                                            |
+| `--no-agents`                                  | boolean                        | none            | Don't add the `AGENTS.md` and `CLAUDE.md` files, which are added unless this flag is passed.                                                           |
 
 `--init-functions`, `--no-init-functions` and `--no-lint` are deprecated: they never had an effect, they are no longer listed in the help, and `nf new` prints a warning when it gets one of them. They will be removed in the next major version.
+
+## Templates
+
+`-t, --template` builds the project from a template stored in a public GitHub repository, in place
+of the built-in project. The value is `org/repo/template`, or `org/repo` for the template named
+`default`.
+
+`nf new` downloads the default branch of the repository (branches, tags and private repositories
+are not supported), reads its `nanoforge.manifest.json` to find the folder of the template, and
+renders that folder with the answers of the questions. The rest of the command (install, git) runs
+as usual. A malformed `--template` value fails before any question is asked; the repository is
+downloaded after the questions.
+
+The template picks every generated file, so the server and Docker questions are not asked:
+`--server` and `--docker` only set the `server` and `docker` variables the template can read
+(`false` when not given). [Write a template](../schematics/template) explains the repository layout.
+
+<Warning>
+  A template can contain code that runs on your machine while the project is generated. Only use
+  templates from authors you trust.
+</Warning>
 
 ## What it generates
 
@@ -98,8 +120,21 @@ Create the project in `games/space` without installing the dependencies:
 nf new --name space --path games/space --skip-install
 ```
 
+Create a project from the `default` template of a repository, then from a named one:
+
+```bash
+nf new -t acme/nf-templates
+nf new -t acme/nf-templates/platformer
+```
+
 ## Common errors
 
+- **`Template download failed`.** The repository doesn't exist or isn't public, the network is
+  down, or the archive is larger than 64 MiB.
+- **`The archive is too large`.** The repository holds more than 20,000 files or 256 MiB
+  unpacked. The whole repository counts, not only the folder of the template.
+- **`The template repository has no template named ...`.** The name isn't listed in the
+  `templates` of its manifest. The error lists the available names.
 - **The install fails.** The project is still generated. Fix the cause (network, package manager
   missing), then run the install command of your package manager in the project folder.
 - **The generation fails right away.** Check `--package-manager` (`npm`, `yarn`, `pnpm` or `bun`)

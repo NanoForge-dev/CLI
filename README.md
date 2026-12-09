@@ -126,6 +126,7 @@ Used to create a new nanoforge project.
 
 - `-d, --directory <directory>` specify the working directory of the command.
 - `--name <name>` specify the name of your project.
+- `-t, --template <template>` create the project from a template of a GitHub repository: `org/repo/template`, or `org/repo` for its `default` template. The server and docker questions are then skipped; `--server` and `--docker` only set template variables.
 - `--path <path>` specify the relative path where your project will be created (default: name of the project).
 - `--package-manager <packageManager>` specify the package manager of your project.
 - `--language <language>` specify the language of your project.

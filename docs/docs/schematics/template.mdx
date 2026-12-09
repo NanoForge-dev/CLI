@@ -1,0 +1,115 @@
+---
+title: Template
+description: Write a template repository for nf new --template
+---
+
+## Overview
+
+The `template` schematic renders a folder of files into a new project. [`nf new -t`](../commands/new#templates)
+runs it on a template downloaded from a GitHub repository. The CLI only provides the schematic
+(the factory) and the options: the repository holds the files and says which folders are
+templates.
+
+One repository can hold many templates.
+
+<Warning>
+  Template files are rendered with Angular's template engine: a `<% ... %>` block is JavaScript
+  that runs on the machine of the person who runs `nf new`. Never use a template you don't trust,
+  and don't ask others to use one without saying so.
+</Warning>
+
+## Repository layout
+
+The repository needs a `nanoforge.manifest.json` at its root. Its `type` is `template`, and
+`templates` lists each template with a `name` and the `path` of its folder, from the root of the
+repository:
+
+```json
+{
+  "type": "template",
+  "templates": [
+    { "name": "default", "path": "templates/basic" },
+    { "name": "platformer", "path": "templates/platformer" }
+  ]
+}
+```
+
+```
+nf-templates/
+├── nanoforge.manifest.json
+└── templates/
+    ├── basic/
+    │   ├── package.json.template
+    │   ├── __dot__gitignore
+    │   └── src/main.__language__.template
+    └── platformer/
+```
+
+- `nf new -t acme/nf-templates` uses the template named `default`.
+- `nf new -t acme/nf-templates/platformer` uses the template named `platformer`.
+- A `path` of `.` (or an empty one) makes the whole repository the template. The manifest is then
+  copied with the other files.
+- A `path` can't leave the repository (`..`, an absolute path). The folder must hold at least one
+  file.
+- The manifest has no `name` or `version`. It is not published to the registry. See the
+  [manifest schema](https://docs.nanoforge.eu/docs/cli/manifest.schema.json).
+
+## Options
+
+The CLI gives every template the same options, filled with the answers of `nf new`. They are the
+variables of the files:
+
+| Variable         | Type                           | Description                                                            |
+| ---------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `name`           | string                         | Name of the project.                                                   |
+| `language`       | `ts` or `js`                   | Language of the generated code.                                        |
+| `strict`         | boolean                        | Strict type checking.                                                  |
+| `packageManager` | `npm`, `yarn`, `pnpm` or `bun` | Package manager of the project.                                        |
+| `server`         | boolean                        | Whether the project has a server (`--server`, `false` by default).     |
+| `docker`         | boolean                        | Whether to generate the Docker files (`--docker`, `false` by default). |
+| `editor`         | boolean                        | Whether to add the editor dependencies (`--editor`).                   |
+| `agents`         | boolean                        | Whether to generate `AGENTS.md` and `CLAUDE.md` (not `--no-agents`).   |
+
+A template can't declare options of its own: it works with these ones only.
+
+## Writing the files
+
+Files whose name ends with `.template` are rendered with
+[EJS-style tags](https://github.com/angular/angular-cli/tree/main/packages/angular_devkit/schematics):
+`<%= value %>` prints a value, `<% code %>` runs code. Other files are copied as they are, so a
+README or a script can hold `<%` without being rendered.
+
+```
+{
+  "name": "<%= dasherize(name) %>",
+  "type": "<%= server ? 'module' : 'commonjs' %>"
+}
+```
+
+Besides the variables above, the files can use:
+
+- the string helpers of Angular DevKit `strings`: `classify`, `dasherize`, `camelize`,
+  `underscore`, `capitalize`, `decamelize`, and the others it exports;
+- `dot`, which is `.`.
+
+In file and folder names:
+
+- `__<variable>__` is replaced by the variable: `main.__language__.template` becomes `main.ts`.
+  Only the variables above and `dot` are replaced: other names, like `__tests__` or
+  `__mocks__`, stay as written. Angular's path pipes (`__name@dasherize__`) are not supported:
+  use a helper in a `.template` file instead.
+- `__dot__gitignore` becomes `.gitignore`, so a dot file can sit in the repository without being
+  read as one.
+- A `.template` suffix is removed after the file is rendered. It also stops tools from reading
+  the file as code in the template repository.
+
+The files are written in the project folder, `--path` or the project name.
+
+## Not supported
+
+- Branches and tags: the default branch of the repository is always used.
+- Private repositories, and anything that isn't on GitHub.
+- Options of a template of its own, and conditional files: a file is always written. Use a
+  `<% %>` block to leave its content empty, or put the variants in separate templates.
+- Repositories whose archive is larger than 64 MiB, or holds more than 20,000 files or 256 MiB
+  unpacked. The whole repository counts, not only the folder of the template.

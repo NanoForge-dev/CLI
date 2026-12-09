@@ -2,9 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://docs.nanoforge.eu/docs/cli/manifest.schema.json",
   "title": "NanoForge Manifest",
-  "description": "Manifest of a NanoForge registry package or editor plugin (nanoforge.manifest.json), at the root of its archive. The registry checks it at publication; other fields are kept as written.",
+  "description": "Manifest of a NanoForge registry package, editor plugin or template repository (nanoforge.manifest.json), at the root of its archive. The registry checks it at publication; other fields are kept as written.",
   "type": "object",
-  "required": ["name", "version", "type"],
+  "required": ["type"],
+  "if": { "properties": { "type": { "const": "template" } }, "required": ["type"] },
+  "then": { "required": ["templates"] },
+  "else": { "required": ["name", "version"] },
   "definitions": {
     "name": {
       "type": "string",
@@ -46,8 +49,26 @@
     },
     "type": {
       "type": "string",
-      "enum": ["package", "plugin"],
-      "description": "package: installed in a project's nf_modules; plugin: an editor plugin. Fixed by the first publication"
+      "enum": ["package", "plugin", "template"],
+      "description": "package: installed in a project's nf_modules; plugin: an editor plugin (both fixed by the first publication); template: a template repository for nf new --template, not published"
+    },
+    "templates": {
+      "type": "array",
+      "description": "Templates of a template repository (type template)",
+      "items": {
+        "type": "object",
+        "required": ["name", "path"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name used in nf new -t org/repo/<name>; default is used for org/repo"
+          },
+          "path": {
+            "type": "string",
+            "description": "Folder of the template, from the root of the repository; it cannot leave it"
+          }
+        }
+      }
     },
     "description": { "type": "string" },
     "keywords": { "type": "array", "items": { "type": "string" } },

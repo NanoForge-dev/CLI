@@ -18,6 +18,7 @@ interface NewOptions {
   gitRemote?: string | false;
   initFunctions?: boolean;
   lint?: boolean;
+  template?: string;
 }
 
 // Kept hidden so scripts that still pass them don't break; they never had an effect.
@@ -37,6 +38,10 @@ export class NewCommand extends AbstractCommand {
       .description("create a new NanoForge project")
       .option("-d, --directory <directory>", "specify the working directory of the command")
       .option("--name <name>", "specify the name of your project")
+      .option(
+        "-t, --template <template>",
+        "create the project from a template of a GitHub repository: org/repo/template, or org/repo for its default template",
+      )
       .option(
         "--path <path>",
         "specify the relative path where your project will be created (default: name of the project)",
@@ -89,6 +94,7 @@ export class NewCommand extends AbstractCommand {
           agents: rawOptions.agents,
           editor: rawOptions.editor,
           git: rawOptions.git,
+          template: rawOptions.template,
         });
 
         if (typeof rawOptions.gitRemote === "boolean")

@@ -39,4 +39,5 @@ export default [
   createLibTsdownConfig("component"),
   createLibTsdownConfig("system"),
   createLibTsdownConfig("plugin"),
+  createLibTsdownConfig("template"),
 ];

@@ -38,6 +38,11 @@ export class NanoforgeCollection extends AbstractCollection {
       alias: "plugin",
       description: "Generate an editor plugin",
     },
+    {
+      name: "template",
+      alias: "template",
+      description: "Generate a project from a template folder",
+    },
   ];
 
   constructor(runner: Runner, cwd?: string) {

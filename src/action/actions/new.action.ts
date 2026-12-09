@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { GitRunner } from "@lib/git/git-runner";
 import {
   type Input,
+  getBooleanInputWithDefault,
   getDirectoryInput,
   getEditorInput,
   getNewAgentsInput,
@@ -14,11 +15,13 @@ import {
   getNewSkipInstallOrAsk,
   getNewStrictOrAsk,
   getPathInput,
+  getStringInput,
 } from "@lib/input";
 import { getNewGitRemoteInputOrAsk } from "@lib/input/inputs/new/git-remote.input";
 import { getNewGitOrAsk } from "@lib/input/inputs/new/git.input";
 import { PackageManagerFactory } from "@lib/package-manager";
 import { Collection, CollectionFactory } from "@lib/schematics";
+import { type TemplateRef, fetchTemplate, parseTemplateRef } from "@lib/template";
 import { Messages } from "@lib/ui";
 
 import { AbstractAction, type HandleResult } from "../abstract.action";
@@ -46,9 +49,12 @@ export class NewAction extends AbstractAction {
 
   public async handle(_args: Input, options: Input): Promise<HandleResult> {
     const cwdDirectory = getDirectoryInput(options);
-    const values = await this.collectValues(options);
+    const templateInput = getStringInput(options, "template");
+    // Parsed before the questions: a malformed template fails before anything is asked.
+    const template = templateInput === undefined ? undefined : parseTemplateRef(templateInput);
+    const values = await this.collectValues(options, template !== undefined);
 
-    await this.scaffold(values, cwdDirectory);
+    await this.scaffold(values, cwdDirectory, template);
 
     let res = true;
 
@@ -63,15 +69,20 @@ export class NewAction extends AbstractAction {
     return { success: res };
   }
 
-  private async collectValues(inputs: Input): Promise<NewValues> {
+  // A template picks its own files: the server and docker questions are skipped, their flags still reach it.
+  private async collectValues(inputs: Input, fromTemplate = false): Promise<NewValues> {
     const values: Omit<NewValues, "directory" | "gitRemote"> = {
       name: await getNewNameInputOrAsk(inputs),
       packageManager: await getNewPackageManagerInputOrAsk(inputs),
       language: await getNewLanguageInputOrAsk(inputs),
       strict: await getNewStrictOrAsk(inputs),
-      multiplayer: await getNewServerOrAsk(inputs),
+      multiplayer: fromTemplate
+        ? getBooleanInputWithDefault(inputs, "server", false)
+        : await getNewServerOrAsk(inputs),
       skipInstall: await getNewSkipInstallOrAsk(inputs),
-      docker: await getNewDockerOrAsk(inputs),
+      docker: fromTemplate
+        ? getBooleanInputWithDefault(inputs, "docker", false)
+        : await getNewDockerOrAsk(inputs),
       agents: getNewAgentsInput(inputs),
       editor: getEditorInput(inputs),
       git: await getNewGitOrAsk(inputs),
@@ -84,14 +95,20 @@ export class NewAction extends AbstractAction {
     };
   }
 
-  private async scaffold(values: NewValues, directory: string): Promise<void> {
+  private async scaffold(
+    values: NewValues,
+    directory: string,
+    template?: TemplateRef,
+  ): Promise<void> {
     const collection = CollectionFactory.create(Collection.NANOFORGE, directory);
 
     console.info();
     console.info(Messages.NEW_GENERATION_START);
     console.info();
 
-    if (values.multiplayer) {
+    if (template) {
+      await this.generateFromTemplate(collection, values, template);
+    } else if (values.multiplayer) {
       await this.generateWorkspace(collection, values);
       await this.generateClientProject(collection, values);
       await this.generateServerProject(collection, values);
@@ -111,6 +128,39 @@ export class NewAction extends AbstractAction {
       strict: values.strict,
       packageManager: values.packageManager,
       docker: values.docker,
+      agents: values.agents,
+    });
+  }
+
+  // Downloaded after the questions: a Ctrl+C at a prompt leaves no temporary folder behind.
+  private async generateFromTemplate(
+    collection: ReturnType<typeof CollectionFactory.create>,
+    values: NewValues,
+    template: TemplateRef,
+  ) {
+    const { source, cleanup } = await fetchTemplate(template);
+    try {
+      await this.renderTemplate(collection, values, source);
+    } finally {
+      await cleanup();
+    }
+  }
+
+  private renderTemplate(
+    collection: ReturnType<typeof CollectionFactory.create>,
+    values: NewValues,
+    source: string,
+  ) {
+    return executeSchematic("Template", collection, "template", {
+      source,
+      name: values.name,
+      directory: values.directory,
+      language: values.language,
+      strict: values.strict,
+      packageManager: values.packageManager,
+      server: values.multiplayer,
+      docker: values.docker,
+      editor: values.editor,
       agents: values.agents,
     });
   }

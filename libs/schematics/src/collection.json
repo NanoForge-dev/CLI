@@ -25,6 +25,11 @@
       "factory": "./libs/plugin/plugin.factory#main",
       "description": "Create a NanoForge editor plugin (manifest, Svelte panel, command, setting).",
       "schema": "./libs/plugin/schema.json"
+    },
+    "template": {
+      "factory": "./libs/template/template.factory#main",
+      "description": "Render a template folder from a template repository into a new project.",
+      "schema": "./libs/template/schema.json"
     }
   }
 }
