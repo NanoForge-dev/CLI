@@ -105,6 +105,27 @@ In file and folder names:
 
 The files are written in the project folder, `--path` or the project name.
 
+## Registry packages
+
+A template can use packages of the NanoForge registry: it ships the two files
+[`nf install`](../commands/install) writes, rather than running it:
+
+- `nanoforge.packages.json`, the packages and their version ranges;
+- `nanoforge.packages.lock.json`, the exact versions and the sha256 of each archive.
+
+Either name works for each file: as above, the file is copied as it is; with a `.template` suffix
+(`nanoforge.packages.lock.json.template`), it is rendered to the same JSON, as it holds no tags.
+NanoForge-dev/templates uses the `.template` names: its checks refuse a plain `.json` file in a
+template folder.
+
+Unless `--skip-install` is given, `nf new` installs what the lock lists into `nf_modules` and adds
+the `paths` of the root `tsconfig.json`, after the package manager's install. Make the two files
+with `nf install <package>` in a scratch project, then copy them into the template: the lock must
+hold the real hashes of the registry, or `nf new` refuses the packages and fails (the project is
+still generated). `nf new` refuses a template that holds an `nf_modules` folder, at any depth and in any spelling a
+filesystem may open as `nf_modules` (`NF_MODULES`, a trailing dot): a
+package found there in the locked version would be kept without its hash being checked.
+
 ## Not supported
 
 - Branches and tags: the default branch of the repository is always used.

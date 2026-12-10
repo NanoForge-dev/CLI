@@ -1,3 +1,5 @@
+import { LOCK_FILE, ProjectPackages } from "@nanoforge-dev/registry";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { GitRunner } from "@lib/git/git-runner";
@@ -20,9 +22,13 @@ import {
 import { getNewGitRemoteInputOrAsk } from "@lib/input/inputs/new/git-remote.input";
 import { getNewGitOrAsk } from "@lib/input/inputs/new/git.input";
 import { PackageManagerFactory } from "@lib/package-manager";
+import { createRegistry } from "@lib/registry";
 import { Collection, CollectionFactory } from "@lib/schematics";
 import { type TemplateRef, fetchTemplate, parseTemplateRef } from "@lib/template";
 import { Messages } from "@lib/ui";
+
+import { CLIError, getErrorMessage } from "@utils/errors";
+import { withSpinner } from "@utils/spinner";
 
 import { AbstractAction, type HandleResult } from "../abstract.action";
 import { executeSchematic } from "../common/schematics";
@@ -57,16 +63,22 @@ export class NewAction extends AbstractAction {
     await this.scaffold(values, cwdDirectory, template);
 
     let res = true;
+    let error: unknown;
 
     const distDir = join(cwdDirectory, values.directory);
 
     if (!values.skipInstall) {
       res = await this.installDependencies(values.packageManager, distDir);
+      // A template may ship its registry packages: restored as `nf install` does, npm deps not needed.
+      if (existsSync(join(distDir, LOCK_FILE))) {
+        error = await this.restorePackages(distDir);
+        res = !error && res;
+      }
     }
 
     if (values.git) res = (await this.setupGitRepository(values.gitRemote, distDir)) && res;
 
-    return { success: res };
+    return { success: res, error };
   }
 
   // A template picks its own files: the server and docker questions are skipped, their flags still reach it.
@@ -209,6 +221,19 @@ export class NewAction extends AbstractAction {
   ): Promise<boolean> {
     const packageManager = PackageManagerFactory.create(packageManagerName);
     return await packageManager.install(directory);
+  }
+
+  /** Installs what the project's lock lists into `nf_modules`; returns the error, if any. */
+  private async restorePackages(directory: string): Promise<CLIError | undefined> {
+    const { success, error } = await withSpinner(
+      () => new ProjectPackages(directory, createRegistry()).restore(),
+      Messages.INSTALL_PACKAGES_IN_PROGRESS,
+    );
+    if (success) return undefined;
+    return new CLIError(
+      `The NanoForge packages could not be installed: ${getErrorMessage(error)}`,
+      `Run 'nf install' in ${directory} once the cause is fixed.`,
+    );
   }
 
   private async setupGitRepository(gitRemote: string | null, dir: string): Promise<boolean> {

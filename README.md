@@ -134,7 +134,7 @@ Used to create a new nanoforge project.
 - `--no-strict` do not use strict mode.
 - `--server` create a server.
 - `--no-server` do not create a server.
-- `--skip-install` skip installing dependencies.
+- `--skip-install` skip installing dependencies (and the registry packages a template locks in `nanoforge.packages.lock.json`, otherwise installed after them).
 - `--no-skip-install` do not skip installing dependencies.
 - `--docker` generate docker files.
 - `--no-docker` do not generate docker files.

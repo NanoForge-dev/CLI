@@ -155,4 +155,43 @@ describe("fetchTemplate", () => {
     });
     await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow("is empty");
   });
+
+  it("refuses a template that ships nf_modules, at any depth", async () => {
+    await serve({
+      "repo-abc/nanoforge.manifest.json": json({
+        type: "template",
+        templates: [{ name: "default", path: "templates/game" }],
+      }),
+      "repo-abc/templates/game/package.json.template": text("{}"),
+      "repo-abc/templates/game/apps/client/nf_modules/@a/b/index.ts": text("x"),
+    });
+    await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
+      'Template "default" ships templates/game/apps/client/nf_modules',
+    );
+  });
+
+  it.each([
+    "NF_MODULES",
+    "nf_modules.",
+    "nf_modules ",
+    "nf_modules__dot__",
+    "nf_moduleſ",
+    "nf_modules::$INDEX_ALLOCATION",
+  ])(
+    "refuses a template that ships nf_modules spelled %j, which some filesystems open as nf_modules",
+    async (folder) => {
+      await serve({
+        "repo-abc/nanoforge.manifest.json": json({
+          type: "template",
+          templates: [{ name: "default", path: "templates/game" }],
+        }),
+        "repo-abc/templates/game/package.json.template": text("{}"),
+        [`repo-abc/templates/game/${folder}/@a/b/index.ts`]: text("x"),
+      });
+      // The folder name in the message may come back altered on Windows: the refusal is the point.
+      await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
+        "a template can't ship nf_modules",
+      );
+    },
+  );
 });

@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Input } from "@lib/input";
 
 import { NewAction } from "./new.action";
 
 type Internals = Record<
-  "collectValues" | "scaffold" | "installDependencies" | "setupGitRepository",
+  "collectValues" | "scaffold" | "installDependencies" | "restorePackages" | "setupGitRepository",
   () => unknown
 >;
 
@@ -94,5 +97,85 @@ describe("NewAction template", () => {
 
     await expect(new NewAction().handle(new Map() as Input, options)).rejects.toThrow("--template");
     expect(collect).not.toHaveBeenCalled();
+  });
+});
+
+describe("NewAction registry packages", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "nf-new-spec-"));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const restoreRun = (
+    skipInstall: boolean,
+    lock: boolean,
+    {
+      failure,
+      installed = true,
+      git = false,
+    }: { failure?: Error; installed?: boolean; git?: boolean } = {},
+  ) => {
+    if (lock) writeFileSync(join(dir, "nanoforge.packages.lock.json"), "{}");
+    vi.spyOn(proto, "collectValues").mockResolvedValue({
+      git,
+      skipInstall,
+      directory: ".",
+      gitRemote: null,
+    });
+    vi.spyOn(proto, "scaffold").mockResolvedValue(undefined);
+    const install = vi.spyOn(proto, "installDependencies").mockResolvedValue(installed);
+    const restore = vi.spyOn(proto, "restorePackages").mockResolvedValue(failure);
+    const setupGit = vi.spyOn(proto, "setupGitRepository").mockResolvedValue(true);
+    const options = new Map([["directory", { value: dir }]]) as Input;
+    return {
+      result: new NewAction().handle(new Map() as Input, options),
+      install,
+      restore,
+      setupGit,
+    };
+  };
+
+  it("restores the packages after the install when the project has a lock", async () => {
+    const { result, install, restore } = restoreRun(false, true);
+    expect(await result).toEqual({ success: true });
+    expect(restore).toHaveBeenCalledWith(dir);
+    expect(install).toHaveBeenCalledBefore(restore);
+  });
+
+  it("does not touch the registry without a lock", async () => {
+    const { result, restore } = restoreRun(false, false);
+    expect(await result).toEqual({ success: true });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("does not restore with --skip-install", async () => {
+    const { result, restore } = restoreRun(true, true);
+    expect(await result).toEqual({ success: true });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("fails with the restore error", async () => {
+    const failure = new Error("hash mismatch");
+    expect(await restoreRun(false, true, { failure }).result).toEqual({
+      success: false,
+      error: failure,
+    });
+  });
+
+  it("still restores the packages when the package manager's install fails", async () => {
+    const { result, restore } = restoreRun(false, true, { installed: false });
+    expect(await result).toEqual({ success: false });
+    expect(restore).toHaveBeenCalledOnce();
+  });
+
+  it("still sets up git when the restore fails", async () => {
+    const failure = new Error("hash mismatch");
+    const { result, setupGit } = restoreRun(false, true, { failure, git: true });
+    expect(await result).toEqual({ success: false, error: failure });
+    expect(setupGit).toHaveBeenCalledOnce();
   });
 });
