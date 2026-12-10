@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+# [3.1.0](https://github.com/NanoForge-dev/CLI/compare/3.0.4...3.1.0) - (2026-12-10)
+
+## Features
+
+- **cli:** Create a project from a github template repository with nf new -t (#388) ([824f854](https://github.com/NanoForge-dev/CLI/commit/824f85415a3196de650cc2fcdc496f2086ab1fd3)) by @Exeloo
+
 # [3.0.4](https://github.com/NanoForge-dev/CLI/compare/3.0.3...3.0.4) - (2026-11-26)
 
 ## Bug Fixes
