@@ -213,7 +213,8 @@ describe("nf new -t (registry packages)", () => {
     const { exitCode, output } = await newFromTemplate("org/templates/tampered", "tampered", true);
 
     expect(exitCode, output).not.toBe(0);
-    expect(output).toContain("nf install");
+    expect(output).toContain("hash mismatch");
+    expect(output).toContain("Run 'nf install' in");
     expect(existsSync(resolve(tmpDir, "tampered/package.json"))).toBe(true);
     expect(existsSync(resolve(tmpDir, "tampered/nanoforge.packages.lock.json"))).toBe(true);
   });
