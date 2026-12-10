@@ -54,8 +54,8 @@ are not supported), reads its `nanoforge.manifest.json` to find the folder of th
 renders that folder with the answers of the questions. The rest of the command (install, git) runs
 as usual. When the template ships a `nanoforge.packages.lock.json`, the install step also installs
 its registry packages into `nf_modules`, after the package manager's install, as
-[`nf install`](./install) without names does. A malformed `--template` value fails before any question is asked; the repository is
-downloaded after the questions.
+[`nf install`](./install) without names does. A malformed `--template` value fails before any
+question is asked; the repository is downloaded after the questions.
 
 The template picks every generated file, so the server and Docker questions are not asked:
 `--server` and `--docker` only set the `server` and `docker` variables the template can read
