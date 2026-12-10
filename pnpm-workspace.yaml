@@ -18,7 +18,7 @@ catalogs:
     husky: ^9.1.7
     lint-staged: ^17.6.0
   cli:
-    '@inquirer/prompts': ^8.7.5
+    '@inquirer/prompts': ^9.0.0
     '@types/inquirer': ^9.0.10
     ansis: ^4.5.0
     commander: ^15.1.0
