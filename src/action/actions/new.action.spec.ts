@@ -1,11 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { type Input } from "@lib/input";
 
 import { NewAction } from "./new.action";
 
 type Internals = Record<
-  "collectValues" | "scaffold" | "installDependencies" | "setupGitRepository",
+  "collectValues" | "scaffold" | "installDependencies" | "restorePackages" | "setupGitRepository",
   () => unknown
 >;
 
@@ -94,5 +97,57 @@ describe("NewAction template", () => {
 
     await expect(new NewAction().handle(new Map() as Input, options)).rejects.toThrow("--template");
     expect(collect).not.toHaveBeenCalled();
+  });
+});
+
+describe("NewAction registry packages", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nf-new-spec-"));
+  const lockPath = join(dir, "nanoforge.packages.lock.json");
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(lockPath, { force: true });
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const restoreRun = (skipInstall: boolean, lock: boolean, failure?: Error) => {
+    if (lock) writeFileSync(lockPath, "{}");
+    vi.spyOn(proto, "collectValues").mockResolvedValue({
+      git: false,
+      skipInstall,
+      directory: ".",
+      gitRemote: null,
+    });
+    vi.spyOn(proto, "scaffold").mockResolvedValue(undefined);
+    const install = vi.spyOn(proto, "installDependencies").mockResolvedValue(true);
+    const restore = vi.spyOn(proto, "restorePackages").mockResolvedValue(failure);
+    const options = new Map([["directory", { value: dir }]]) as Input;
+    return { result: new NewAction().handle(new Map() as Input, options), install, restore };
+  };
+
+  it("restores the packages after the install when the project has a lock", async () => {
+    const { result, install, restore } = restoreRun(false, true);
+    expect(await result).toEqual({ success: true });
+    expect(restore).toHaveBeenCalledWith(dir);
+    expect(install).toHaveBeenCalledBefore(restore);
+  });
+
+  it("does not touch the registry without a lock", async () => {
+    const { result, restore } = restoreRun(false, false);
+    expect(await result).toEqual({ success: true });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("does not restore with --skip-install", async () => {
+    const { result, restore } = restoreRun(true, true);
+    expect(await result).toEqual({ success: true });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it("fails with the restore error", async () => {
+    const failure = new Error("hash mismatch");
+    expect(await restoreRun(false, true, failure).result).toEqual({
+      success: false,
+      error: failure,
+    });
   });
 });
