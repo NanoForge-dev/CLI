@@ -24,7 +24,8 @@ export const withSpinner = async <T>(
     spinner.succeed(successMessage);
     return { success: true, value };
   } catch (error: unknown) {
-    spinner.fail(red(failureMessage));
+    // Without a failure message, the failed step is still named in words, not by a bare ✖.
+    spinner.fail(red(failureMessage ?? loadingMessage));
     if (onError) onError();
     return { success: false, error };
   }
