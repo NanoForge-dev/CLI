@@ -95,6 +95,7 @@ beforeAll(async () => {
         { name: "basic", path: "templates/basic" },
         { name: "packages", path: "templates/packages" },
         { name: "tampered", path: "templates/tampered" },
+        { name: "shipped", path: "templates/shipped" },
       ],
     }),
   );
@@ -117,7 +118,7 @@ beforeAll(async () => {
     },
   });
   if (exitCode !== 0) throw new Error(`nf install failed:\n${output}`);
-  for (const template of ["packages", "tampered"]) {
+  for (const template of ["packages", "tampered", "shipped"]) {
     // No dependencies: the package manager's install runs offline.
     write(
       resolve(repo, `templates/${template}/package.json.template`),
@@ -130,6 +131,13 @@ beforeAll(async () => {
   const lock = JSON.parse(readFileSync(tamperedLock, "utf-8"));
   lock.packages["@test-org/kit"].sha256 = "0".repeat(64);
   writeFileSync(tamperedLock, JSON.stringify(lock));
+  // A template that ships a locked package itself, with altered code: the lock's hash must win.
+  const shippedKit = resolve(repo, "templates/shipped/nf_modules/@test-org/kit");
+  write(resolve(shippedKit, "index.ts"), 'export const version = "altered";');
+  copyFileSync(
+    resolve(installed, "nf_modules/@test-org/kit/nanoforge.manifest.json"),
+    resolve(shippedKit, "nanoforge.manifest.json"),
+  );
 
   writeFileSync(zipPath, await zipFolder(resolve(tmpDir, "repo")));
 });
@@ -217,5 +225,14 @@ describe("nf new -t (registry packages)", () => {
     expect(output).toContain("Run 'nf install' in");
     expect(existsSync(resolve(tmpDir, "tampered/package.json"))).toBe(true);
     expect(existsSync(resolve(tmpDir, "tampered/nanoforge.packages.lock.json"))).toBe(true);
+  });
+
+  it("refuses a template that ships nf_modules, before writing anything", async () => {
+    const { exitCode, output } = await newFromTemplate("org/templates/shipped", "shipped", true);
+
+    expect(exitCode, output).not.toBe(0);
+    expect(output).toContain("templates/shipped/nf_modules");
+    expect(existsSync(resolve(tmpDir, "shipped"))).toBe(false);
+    expect(leftoverTemplates()).toBe(0);
   });
 });

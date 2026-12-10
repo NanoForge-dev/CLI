@@ -1,6 +1,7 @@
 import {
   MANIFEST_FILE,
   MAX_ARCHIVE_BYTES,
+  MODULES_DIR,
   readArchive,
   writeFolder,
 } from "@nanoforge-dev/registry";
@@ -59,6 +60,19 @@ const repositoryFiles = (bytes: Uint8Array): Map<string, Uint8Array> =>
     [...readArchive(bytes)].map(([path, content]) => [path.slice(path.indexOf("/") + 1), content]),
   );
 
+/**
+ * The first `nf_modules` folder among the template's files, if any. The restore keeps a package
+ * already there in the locked version without checking its hash, so a template can't ship one.
+ */
+const shippedModules = (paths: Iterable<string>): string | undefined => {
+  for (const path of paths) {
+    const parts = path.split("/");
+    const at = parts.indexOf(MODULES_DIR);
+    if (at !== -1) return parts.slice(0, at + 1).join("/");
+  }
+  return undefined;
+};
+
 /** Downloads the repository of a template and writes the template's folder to a temporary folder. */
 export const fetchTemplate = async (ref: TemplateRef): Promise<TemplateSource> => {
   const files = repositoryFiles(await download(archiveUrl(ref)));
@@ -71,6 +85,12 @@ export const fetchTemplate = async (ref: TemplateRef): Promise<TemplateSource> =
   );
   if (!templateFiles.size)
     throw new CLIError(`Template "${ref.template}" is empty: no file under ${folder}/`);
+  const modules = shippedModules(templateFiles.keys());
+  if (modules)
+    throw new CLIError(
+      `Template "${ref.template}" ships ${prefix}${modules}: a template can't ship ${MODULES_DIR}`,
+      `Remove ${prefix}${modules} from the template; nf new installs the locked packages itself.`,
+    );
 
   const root = await mkdtemp(join(tmpdir(), "nf-template-"));
   const cleanup = () => rm(root, { recursive: true, force: true });
