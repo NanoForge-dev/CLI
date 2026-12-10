@@ -62,7 +62,10 @@ export class NewCommand extends AbstractCommand {
       .option("--no-strict", "do not use strict mode")
       .option("--server", "create a server")
       .option("--no-server", "do not create a server")
-      .option("--skip-install", "skip installing dependencies")
+      .option(
+        "--skip-install",
+        "skip installing dependencies and the registry packages a template locks",
+      )
       .option("--no-skip-install", "do not skip installing dependencies")
       .option("--docker", "generate docker files")
       .option("--no-docker", "do not generate docker files")
