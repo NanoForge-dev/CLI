@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+# [3.1.0](https://github.com/NanoForge-dev/CLI/compare/3.0.4...3.1.0) - (2026-12-10)
+
+## Bug Fixes
+
+- **cli:** Refuse a folder as the TLS certificate or key in nf start (#387) ([8ef4487](https://github.com/NanoForge-dev/CLI/commit/8ef4487cf4e34752c280eb4cd4de7d9f47fed9d3)) by @sarankumar1325
+- **registry:** Pick another version when the locked one left the registry, and refuse links (#380) ([e636a0b](https://github.com/NanoForge-dev/CLI/commit/e636a0b211d5027b51f31ff4aa9b8c1a912ab3ce)) by @Exeloo
+- **cli:** Use portable ps columns for tree killing (#379) ([74e2a84](https://github.com/NanoForge-dev/CLI/commit/74e2a849bf643349f8981e07f76b02c8afad4857)) by @MartinFillon
+
+## Features
+
+- **cli:** Restore the registry packages a template locks in nf new (#391) ([07130c6](https://github.com/NanoForge-dev/CLI/commit/07130c65a7d7a291fd268a9b5b15a18c3b32f21f)) by @Exeloo
+- **cli:** Create a project from a github template repository with nf new -t (#388) ([824f854](https://github.com/NanoForge-dev/CLI/commit/824f85415a3196de650cc2fcdc496f2086ab1fd3)) by @Exeloo
+
 # [3.0.4](https://github.com/NanoForge-dev/CLI/compare/3.0.3...3.0.4) - (2026-11-26)
 
 ## Bug Fixes
