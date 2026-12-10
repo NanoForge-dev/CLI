@@ -61,13 +61,24 @@ const repositoryFiles = (bytes: Uint8Array): Map<string, Uint8Array> =>
   );
 
 /**
+ * A path segment as a case-insensitive filesystem may open it: `__dot__` rendered, compatibility
+ * forms folded (`ſ` is `s`), lower case, without the trailing dots and spaces Windows drops.
+ */
+const onDisk = (segment: string): string =>
+  segment
+    .replaceAll("__dot__", ".")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[. ]+$/, "");
+
+/**
  * The first `nf_modules` folder among the template's files, if any. The restore keeps a package
  * already there in the locked version without checking its hash, so a template can't ship one.
  */
 const shippedModules = (paths: Iterable<string>): string | undefined => {
   for (const path of paths) {
     const parts = path.split("/");
-    const at = parts.indexOf(MODULES_DIR);
+    const at = parts.findIndex((part) => onDisk(part) === MODULES_DIR);
     if (at !== -1) return parts.slice(0, at + 1).join("/");
   }
   return undefined;

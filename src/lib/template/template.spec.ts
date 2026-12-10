@@ -169,4 +169,21 @@ describe("fetchTemplate", () => {
       'Template "default" ships templates/game/apps/client/nf_modules',
     );
   });
+
+  it.each(["NF_MODULES", "nf_modules.", "nf_modules ", "nf_modules__dot__", "nf_moduleſ"])(
+    "refuses a template that ships nf_modules spelled %j, which some filesystems open as nf_modules",
+    async (folder) => {
+      await serve({
+        "repo-abc/nanoforge.manifest.json": json({
+          type: "template",
+          templates: [{ name: "default", path: "templates/game" }],
+        }),
+        "repo-abc/templates/game/package.json.template": text("{}"),
+        [`repo-abc/templates/game/${folder}/@a/b/index.ts`]: text("x"),
+      });
+      await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
+        `ships templates/game/${folder}`,
+      );
+    },
+  );
 });
