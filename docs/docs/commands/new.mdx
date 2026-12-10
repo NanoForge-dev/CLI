@@ -34,7 +34,7 @@ The "Default" column is the answer that is preselected when `nf new` asks the qu
 | `--language <language>`                        | `ts` or `js`                   | `ts`            | Language of the generated code.                                                                                                                        |
 | `--strict` / `--no-strict`                     | boolean                        | `true`          | Strict type checking (`tsconfig.json`, or `jsconfig.json` for JavaScript).                                                                             |
 | `--server` / `--no-server`                     | boolean                        | `false`         | Make a workspace with a client and a server app.                                                                                                       |
-| `--skip-install` / `--no-skip-install`         | boolean                        | `false`         | Don't install the dependencies.                                                                                                                        |
+| `--skip-install` / `--no-skip-install`         | boolean                        | `false`         | Don't install the dependencies, nor the registry packages of a template.                                                                               |
 | `--docker` / `--no-docker`                     | boolean                        | `true`          | Add a `Dockerfile` and a `.dockerignore`.                                                                                                              |
 | `--git` / `--no-git`                           | boolean                        | `true`          | Run `git init` in the project.                                                                                                                         |
 | `--git-remote <gitRemote>` / `--no-git-remote` | URL                            | none            | Add this remote as `origin`. Only asked when git is on. `--no-git-remote` skips the question.                                                          |
@@ -52,7 +52,9 @@ of the built-in project. The value is `org/repo/template`, or `org/repo` for the
 `nf new` downloads the default branch of the repository (branches, tags and private repositories
 are not supported), reads its `nanoforge.manifest.json` to find the folder of the template, and
 renders that folder with the answers of the questions. The rest of the command (install, git) runs
-as usual. A malformed `--template` value fails before any question is asked; the repository is
+as usual. When the template ships a `nanoforge.packages.lock.json`, the install step also installs
+its registry packages into `nf_modules`, after the package manager's install, as
+[`nf install`](./install) without names does. A malformed `--template` value fails before any question is asked; the repository is
 downloaded after the questions.
 
 The template picks every generated file, so the server and Docker questions are not asked:
@@ -137,6 +139,9 @@ nf new -t acme/nf-templates/platformer
   `templates` of its manifest. The error lists the available names.
 - **The install fails.** The project is still generated. Fix the cause (network, package manager
   missing), then run the install command of your package manager in the project folder.
+- **`The NanoForge packages could not be installed`.** The registry packages of a template could
+  not be installed (network, a package left the registry, a hash that doesn't match the lock). The
+  project is still generated: fix the cause, then run `nf install` in the project folder.
 - **The generation fails right away.** Check `--package-manager` (`npm`, `yarn`, `pnpm` or `bun`)
   and `--language` (`ts` or `js`): other values are refused.
 - **The command waits for input in a script.** A question is still open. Pass every flag of the
