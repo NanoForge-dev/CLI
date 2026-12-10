@@ -61,12 +61,14 @@ const repositoryFiles = (bytes: Uint8Array): Map<string, Uint8Array> =>
   );
 
 /**
- * A path segment as a case-insensitive filesystem may open it: `__dot__` rendered, compatibility
- * forms folded (`ſ` is `s`), lower case, without the trailing dots and spaces Windows drops.
+ * A path segment as a case-insensitive filesystem may open it: `__dot__` rendered, without an NTFS
+ * stream suffix (`:$INDEX_ALLOCATION`), compatibility forms folded (`ſ` is `s`), lower case,
+ * without the trailing dots and spaces Windows drops.
  */
 const onDisk = (segment: string): string =>
   segment
     .replaceAll("__dot__", ".")
+    .replace(/:.*/s, "")
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[. ]+$/, "");

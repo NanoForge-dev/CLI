@@ -170,7 +170,14 @@ describe("fetchTemplate", () => {
     );
   });
 
-  it.each(["NF_MODULES", "nf_modules.", "nf_modules ", "nf_modules__dot__", "nf_moduleſ"])(
+  it.each([
+    "NF_MODULES",
+    "nf_modules.",
+    "nf_modules ",
+    "nf_modules__dot__",
+    "nf_moduleſ",
+    "nf_modules::$INDEX_ALLOCATION",
+  ])(
     "refuses a template that ships nf_modules spelled %j, which some filesystems open as nf_modules",
     async (folder) => {
       await serve({
