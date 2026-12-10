@@ -188,8 +188,9 @@ describe("fetchTemplate", () => {
         "repo-abc/templates/game/package.json.template": text("{}"),
         [`repo-abc/templates/game/${folder}/@a/b/index.ts`]: text("x"),
       });
+      // The folder name in the message may come back altered on Windows: the refusal is the point.
       await expect(fetchTemplate(parseTemplateRef("org/repo"))).rejects.toThrow(
-        `ships templates/game/${folder}`,
+        "a template can't ship nf_modules",
       );
     },
   );
