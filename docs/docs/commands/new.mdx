@@ -139,6 +139,9 @@ nf new -t acme/nf-templates/platformer
   `templates` of its manifest. The error lists the available names.
 - **The install fails.** The project is still generated. Fix the cause (network, package manager
   missing), then run the install command of your package manager in the project folder.
+- **`Template "..." ships .../nf_modules`.** The template holds an `nf_modules` folder. `nf new`
+  refuses it before writing anything: the packages a template locks are downloaded and checked
+  against their hash, never taken from the template.
 - **`The NanoForge packages could not be installed`.** The registry packages of a template could
   not be installed (network, a package left the registry, a hash that doesn't match the lock). The
   project is still generated: fix the cause, then run `nf install` in the project folder.
